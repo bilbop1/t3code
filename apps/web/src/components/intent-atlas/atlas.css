@@ -1,0 +1,295 @@
+.intent-atlas {
+  --glass: color-mix(in oklch, var(--card) 84%, transparent);
+  --ink: var(--foreground);
+  --line: var(--border);
+  --highlight: light-dark(oklch(48% 0.13 192), oklch(84% 0.14 182));
+  position: fixed;
+  inset: 0;
+  width: 100dvw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: clamp(8px, 1.2vw, 32px);
+  border: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at 18% 0%,
+      color-mix(in oklch, var(--highlight) 9%, transparent),
+      transparent 55%
+    ),
+    light-dark(var(--background), oklch(8% 0 0));
+  color: var(--ink);
+  font-size: clamp(13px, 0.84vw, 19px);
+}
+.intent-atlas[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 1em;
+}
+.intent-atlas :is(header, footer, nav, aside) {
+  border: 1px solid var(--line);
+  border-radius: 1em;
+  padding: 0.75em;
+  background: var(--glass);
+  backdrop-filter: blur(18px) saturate(135%);
+}
+.intent-atlas :is(header, footer, h1, button) {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+}
+.intent-atlas header {
+  flex-wrap: wrap;
+}
+.intent-atlas h1 {
+  font-size: 1.24em;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  margin: 0 0.6em;
+}
+.intent-atlas h1 svg {
+  color: var(--highlight);
+}
+.intent-atlas :is(header span, time, small, nav p) {
+  color: var(--muted-foreground);
+}
+.intent-atlas :is(button, select, input[type="search"]) {
+  border-radius: 0.65em;
+  padding: 0.55em 0.75em;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.35;
+}
+.intent-atlas :is(select, input[type="search"]) {
+  background: var(--background);
+  border: 1px solid var(--line);
+}
+.intent-atlas input[type="search"] {
+  margin-left: auto;
+  cursor: text;
+  width: clamp(12em, 21vw, 36em);
+}
+.intent-atlas button:hover,
+.intent-atlas button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.intent-atlas button:focus-visible {
+  outline: 2px solid var(--highlight);
+}
+.intent-atlas button svg {
+  flex: none;
+}
+.intent-atlas button:disabled {
+  opacity: 0.4;
+}
+.intent-atlas .ia-body {
+  display: flex;
+  position: relative;
+  gap: 1em;
+  min-height: 0;
+}
+.intent-atlas :is(nav, main, aside) {
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.intent-atlas nav {
+  width: clamp(14em, 17vw, 24em);
+  flex: none;
+}
+.intent-atlas nav button {
+  width: 100%;
+  margin-bottom: 0.25em;
+}
+.intent-atlas nav span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.intent-atlas nav small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.intent-atlas main {
+  flex: 1;
+  min-width: 0;
+}
+.intent-atlas main > p {
+  padding: 3em;
+  text-align: center;
+}
+.intent-atlas .ia-grid {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  gap: clamp(3px, 0.26vw, 10px);
+  padding: 3px;
+}
+.intent-atlas .ia-grid button {
+  container-type: size;
+  justify-content: center;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+  padding: 3px;
+  border: 1px solid color-mix(in oklch, currentColor 42%, transparent);
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklch, currentColor 21%, transparent),
+    color-mix(in oklch, currentColor 8%, transparent)
+  );
+  border-radius: clamp(6px, 0.55vw, 16px);
+}
+.intent-atlas .ia-grid button:is(:hover, [aria-pressed="true"]) {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.intent-atlas .ia-grid button svg {
+  width: clamp(13px, 38cqmin, 26px);
+  height: clamp(13px, 38cqmin, 26px);
+}
+.intent-atlas .ia-grid span {
+  display: none;
+}
+@container (min-width:92px) and (min-height:65px) {
+  .intent-atlas .ia-grid span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.86em;
+    overflow-wrap: anywhere;
+    text-align: center;
+    padding-inline: 0.4em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .intent-atlas .ia-grid button {
+    animation: atlas-in 0.18s ease-out;
+  }
+}
+@keyframes atlas-in {
+  from {
+    opacity: 0.1;
+    transform: scale(0.86);
+  }
+}
+.intent-atlas aside {
+  width: min(26em, 35vw);
+  flex: none;
+  padding: 1.25em;
+  overflow-wrap: anywhere;
+}
+.intent-atlas aside button {
+  display: inline-flex;
+  margin: 0 0.25em 0.5em 0;
+  background: var(--muted);
+}
+.intent-atlas aside button:first-child {
+  float: right;
+}
+.intent-atlas time {
+  display: block;
+  font-size: 0.86em;
+  margin: 0.6em;
+}
+.intent-atlas blockquote,
+.intent-atlas td p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.intent-atlas blockquote {
+  margin: 1.2em 0;
+  padding-left: 1em;
+  border-left: 2px solid var(--highlight);
+}
+.intent-atlas table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+}
+.intent-atlas :is(th, td) {
+  padding: 0.9em;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.intent-atlas th {
+  position: sticky;
+  top: 0;
+  background: var(--background);
+}
+.intent-atlas td:first-child {
+  white-space: nowrap;
+}
+.intent-atlas td button {
+  font-weight: 600;
+  padding: 0.2em 0;
+  overflow-wrap: anywhere;
+}
+.intent-atlas td p {
+  color: var(--muted-foreground);
+  max-height: 10em;
+  overflow: auto;
+}
+.intent-atlas footer {
+  gap: 1.2em;
+  font-variant-numeric: tabular-nums;
+}
+.intent-atlas footer > div {
+  flex: 1;
+  min-width: 0;
+}
+.intent-atlas input {
+  accent-color: var(--highlight);
+}
+.intent-atlas input[type="range"] {
+  width: 100%;
+  cursor: pointer;
+  display: block;
+}
+.intent-atlas .ia-histogram {
+  display: flex;
+  height: 2em;
+  gap: 1px;
+  align-items: end;
+  overflow: hidden;
+}
+.intent-atlas .ia-histogram i {
+  flex: 1;
+  background: var(--highlight);
+  border-radius: 3px 3px 0 0;
+}
+@media (max-width: 900px) {
+  .intent-atlas .ia-body {
+    flex-direction: column;
+  }
+  .intent-atlas nav {
+    width: 100%;
+    display: flex;
+    gap: 0.5em;
+  }
+  .intent-atlas nav button {
+    flex: none;
+    width: auto;
+    white-space: nowrap;
+  }
+  .intent-atlas aside {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(100%, 29em);
+    background: var(--card);
+  }
+  .intent-atlas header span {
+    display: none;
+  }
+  .intent-atlas h1 {
+    font-size: 1em;
+  }
+  .intent-atlas footer {
+    gap: 0.3em;
+  }
+}
