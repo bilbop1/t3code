@@ -53,6 +53,7 @@ import {
 import { pointServicePathAtRuntime, resolveLauncherPath } from "./cloud/pinnedRuntime.ts";
 import { claimLoopback, needsLoopbackClaim } from "./loopbackClaim.ts";
 import { fixPath } from "./os-jank.ts";
+import { intentAtlasRoute } from "./intent-atlas/http.ts";
 import * as Ws from "./ws.ts";
 import * as AgentScopeLive from "./process/agentScope.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
@@ -1020,6 +1021,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
     ServerHttp.layerStaticAndDevRoute,
+    intentAtlasRoute,
     Ws.layer,
     speechStreamRouteLayer,
     SpeechSynthesisStreams.speechSynthesisAudioRouteLayer,

@@ -1,0 +1,29 @@
+import { lazy, Suspense, useState } from "react";
+import { Grid2X2 } from "lucide-react";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts";
+import { usePrimaryEnvironmentId } from "../../state/environments";
+import { useEnvironmentScope } from "../../state/session";
+
+const Atlas = lazy(() => import("./Atlas"));
+export function AtlasLauncher() {
+  const id = usePrimaryEnvironmentId();
+  const [visible, setVisible] = useState(false);
+  const allowed = useEnvironmentScope(id, AuthOrchestrationReadScope);
+  if (!id || !allowed) return null;
+  return (
+    <>
+      <button
+        className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs text-sidebar-foreground hover:bg-sidebar-accent"
+        onClick={() => setVisible(true)}
+      >
+        <Grid2X2 size={15} />
+        Intent Atlas
+      </button>
+      {visible && (
+        <Suspense fallback={<span>Opening atlas…</span>}>
+          <Atlas key={id} environmentId={id} close={() => setVisible(false)} />
+        </Suspense>
+      )}
+    </>
+  );
+}
