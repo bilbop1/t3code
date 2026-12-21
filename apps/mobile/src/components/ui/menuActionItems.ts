@@ -1,4 +1,4 @@
-import type { MenuAction } from "@react-native-menu/menu";
+import type { MenuActionWithLeading as MenuAction } from "./Menu.types";
 import type { AppBarMenuItem } from "./AppBar.types";
 
 /** Adapts a `MenuAction` tree and its selection handler to `AppBar` menu items. */
@@ -50,6 +50,7 @@ export function menuActionsFromAppBarItems(items: ReadonlyArray<AppBarMenuItem>)
             subtitle: item.subtitle,
             image: item.icon,
             imageColor: item.iconColor,
+            ...(item.renderLeading ? { renderLeading: item.renderLeading } : {}),
             state: item.selected ? "on" : undefined,
             attributes:
               item.disabled || item.destructive

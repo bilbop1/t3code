@@ -1,3 +1,4 @@
+import { renderProjectFilterIcon } from "./projectFilterIcon";
 import { useAtomValue } from "@effect/atom-react";
 import { uuidv4 } from "../../lib/uuid";
 import { use } from "react";
@@ -176,6 +177,7 @@ export function HomeRouteScreen() {
       ).map((scope) => ({
         key: scope.key,
         label: scope.title,
+        renderIcon: renderProjectFilterIcon(scope.representative),
       })),
     [projectScopes, threads],
   );

@@ -41,6 +41,7 @@ export function homeListFilterEnvironments(
 
 export interface HomeListFilterMenuProject {
   readonly key: string;
+  readonly renderIcon?: (size: number) => React.ReactNode;
   readonly label: string;
 }
 
@@ -102,6 +103,7 @@ export function buildHomeListFilterMenuItems(
         ...props.projects.map((project) => ({
           id: `project:${project.key}`,
           title: project.label,
+          ...(project.renderIcon ? { renderLeading: project.renderIcon } : {}),
           selected: props.selectedProjectKey === project.key,
           onPress: () => props.onProjectChange(project.key),
         })),

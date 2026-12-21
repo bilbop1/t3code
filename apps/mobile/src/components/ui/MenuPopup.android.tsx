@@ -1,3 +1,4 @@
+import type { MenuActionWithLeading } from "./Menu.types";
 import { NativeThemeHost } from "./NativeThemeHost.android";
 import {
   Box,
@@ -19,7 +20,8 @@ import { isAppSymbolName, SymbolView, type AppSymbolName } from "./AppSymbol.and
 
 // The Compose glyph host consumes touches; run the action here and keep accessibility on the row.
 function MenuIcon(props: {
-  readonly name: AppSymbolName;
+  readonly name?: AppSymbolName;
+  readonly renderLeading?: MenuActionWithLeading["renderLeading"];
   readonly color?: MenuAction["imageColor"];
   readonly onPress: () => void;
   readonly destructive?: boolean;
@@ -36,20 +38,24 @@ function MenuIcon(props: {
         style={{ width: iconSize, height: iconSize }}
         importantForAccessibility="no-hide-descendants"
       >
-        <SymbolView
-          name={props.name}
-          size={iconSize}
-          type="monochrome"
-          {...(typeof props.color === "string" && !props.disabled
-            ? { tintColor: props.color }
-            : {
-                tintColorClassName: props.disabled
-                  ? "accent-icon-subtle"
-                  : props.destructive
-                    ? "accent-danger-foreground"
-                    : "accent-foreground",
-              })}
-        />
+        {props.renderLeading ? (
+          props.renderLeading(iconSize)
+        ) : props.name ? (
+          <SymbolView
+            name={props.name}
+            size={iconSize}
+            type="monochrome"
+            {...(typeof props.color === "string" && !props.disabled
+              ? { tintColor: props.color }
+              : {
+                  tintColorClassName: props.disabled
+                    ? "accent-icon-subtle"
+                    : props.destructive
+                      ? "accent-danger-foreground"
+                      : "accent-foreground",
+                })}
+          />
+        ) : null}
       </Pressable>
     </RNHostView>
   );
@@ -88,14 +94,22 @@ export function MenuPopupItems(
           {props.title}
         </Text>
       ) : null}
-      {props.actions.map((action, index) => (
+      {props.actions.map((action: MenuActionWithLeading, index) => (
         <DropdownMenuItem
           key={action.id ?? `${index}-${action.title}`}
           enabled={!action.attributes?.disabled}
           modifiers={itemModifiers}
           onClick={() => props.onPress(action)}
         >
-          {action.image && isAppSymbolName(action.image) ? (
+          {action.renderLeading ? (
+            <DropdownMenuItem.LeadingIcon>
+              <MenuIcon
+                renderLeading={action.renderLeading}
+                onPress={() => props.onPress(action)}
+                disabled={action.attributes?.disabled}
+              />
+            </DropdownMenuItem.LeadingIcon>
+          ) : action.image && isAppSymbolName(action.image) ? (
             <DropdownMenuItem.LeadingIcon>
               <MenuIcon
                 name={action.image}
