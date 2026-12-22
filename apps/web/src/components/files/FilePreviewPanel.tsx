@@ -171,6 +171,7 @@ import {
   changeFileSaveSession,
   dropFileDraft,
   saveOverChangedFile,
+  flushFileSaveSession,
   useFileSaveSession,
 } from "./fileSaveSessions";
 import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
@@ -1473,6 +1474,28 @@ function RenderedMarkdownSurface({
   const saveTarget = { environmentId, cwd, relativePath };
   useFileSaveSession(saveTarget, onPendingChange);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
+  // Keep chunk boundaries stable while typing. Re-splitting at 4 KB would move the
+  // caret (and its undo history) to another virtual row mid-keystroke.
+  const split = () => splitMarkdown(contents, undefined, { math, mathHtmlBlocks: true });
+  const [draft, setDraft] = useState(() => ({ contents, math, parts: split() }));
+  if (draft.contents !== contents || draft.math !== math)
+    setDraft({ contents, math, parts: split() });
+  const change = useStableCallback((start: number, before: string, next: string) => {
+    const current = getProjectFileContents(environmentId, cwd, relativePath);
+    if (readOnly || current !== contents || current.slice(start, start + before.length) !== before)
+      return false;
+    const updated = current.slice(0, start) + next + current.slice(start + before.length);
+    let offset = 0;
+    const chunks = draft.parts.chunks.map((chunk) => {
+      const match = offset === start;
+      offset += chunk.text.length + 1;
+      return match ? { ...chunk, text: next, lines: next.split(/\r\n?|\n/).length } : chunk;
+    });
+    setDraft({ contents: updated, math, parts: { ...draft.parts, chunks } });
+    setProjectFileQueryData(environmentId, cwd, relativePath, updated, current);
+    changeFileSaveSession(saveTarget, updated);
+    return true;
+  });
   const onTaskListChange = readOnly
     ? undefined
     : ({ markerOffset, checked }: { readonly markerOffset: number; readonly checked: boolean }) => {
@@ -1486,7 +1509,10 @@ function RenderedMarkdownSurface({
 
   return (
     <ChunkedMarkdown
-      {...splitMarkdown(contents, undefined, { math, mathHtmlBlocks: true })}
+      {...draft.parts}
+      editing={
+        !readOnly && /\.(md|markdown)$/i.test(relativePath) ? { contents, change } : undefined
+      }
       cwd={cwd}
       relativePath={relativePath}
       threadRef={threadRef}
@@ -2138,6 +2164,26 @@ function FilePreviewPanelContent({
         )}
       >
         <div
+          onKeyDownCapture={(event) => {
+            if (
+              !isMarkdown ||
+              !relativePath ||
+              isHostFile ||
+              !canWriteFiles ||
+              file.error ||
+              !file.data ||
+              file.data.readOnly ||
+              file.data.truncated ||
+              !(event.ctrlKey || event.metaKey) ||
+              event.altKey ||
+              event.shiftKey ||
+              event.key.toLowerCase() !== "s"
+            )
+              return;
+            event.preventDefault();
+            event.stopPropagation();
+            flushFileSaveSession({ environmentId, cwd, relativePath });
+          }}
           className={cn(
             "min-w-0 flex-1 flex-col overflow-hidden",
             previewPath
@@ -2331,7 +2377,7 @@ function FilePreviewPanelContent({
               </Suspense>
             ) : isMarkdown && renderMarkdown ? (
               <RenderedMarkdownSurface
-                key={relativePath}
+                key={JSON.stringify([environmentId, cwd, relativePath])}
                 environmentId={environmentId}
                 cwd={cwd}
                 relativePath={relativePath}
@@ -2340,7 +2386,11 @@ function FilePreviewPanelContent({
                 // A refresh re-mints embedded images too; their cached URLs keep the old bytes.
                 workspaceMutationId={withRefreshRevision(workspaceMutationId, fileRefreshRevision)}
                 readOnly={
-                  file.data.truncated || file.data.readOnly === true || isHostFile || !canWriteFiles
+                  file.error !== null ||
+                  file.data.truncated ||
+                  file.data.readOnly === true ||
+                  isHostFile ||
+                  !canWriteFiles
                 }
                 onPendingChange={handlePendingChange}
               />

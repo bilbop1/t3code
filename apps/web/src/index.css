@@ -2243,6 +2243,10 @@ code {
   user-select: none;
 }
 
+.file-markdown-editor li > p {
+  margin-block: 0;
+}
+
 .chat-markdown li + li {
   margin-top: 0.25rem;
 }
@@ -2851,6 +2855,10 @@ code {
    builds the <li> imperatively with only a data-checked attribute (no
    data-type), so items are targeted that way. Indentation comes from list
    nesting (two spaces per level from Tab), matching the stored Markdown. */
+.file-markdown-editor ul[data-type="taskList"] {
+  padding-inline-start: 0;
+}
+
 .composer-tiptap ul[data-type="taskList"] {
   list-style: none;
   margin: 0;
@@ -2861,7 +2869,7 @@ code {
   padding-inline-start: 1.375rem;
 }
 
-.composer-tiptap li[data-checked] {
+:is(.composer-tiptap, .file-markdown-editor) li[data-checked] {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
@@ -2869,7 +2877,7 @@ code {
   padding: 0;
 }
 
-.composer-tiptap li[data-checked] > label {
+:is(.composer-tiptap, .file-markdown-editor) li[data-checked] > label {
   display: flex;
   align-items: center;
   flex: none;
@@ -2877,7 +2885,7 @@ code {
   cursor: pointer;
 }
 
-.composer-tiptap li[data-checked] > label input[type="checkbox"] {
+:is(.composer-tiptap, .file-markdown-editor) li[data-checked] > label input[type="checkbox"] {
   display: block;
   margin: 0;
   width: 0.95rem;
@@ -2885,12 +2893,12 @@ code {
   cursor: pointer;
 }
 
-.composer-tiptap li[data-checked] > div {
+:is(.composer-tiptap, .file-markdown-editor) li[data-checked] > div {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.composer-tiptap li[data-checked] > div > p {
+:is(.composer-tiptap, .file-markdown-editor) li[data-checked] > div > p {
   margin: 0;
 }
 

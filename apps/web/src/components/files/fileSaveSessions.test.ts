@@ -67,6 +67,24 @@ describe("file save sessions", () => {
     expect(h.onPendingChange).toHaveBeenLastCalledWith("file.txt", false);
   });
 
+  it("flushes only the focused draft immediately and cancels its debounce", async () => {
+    using h = setup();
+    const other = { ...target, relativePath: "other.md" };
+    const release = h.sessions.acquire(target, h.onPendingChange);
+    const releaseOther = h.sessions.acquire(other, h.onPendingChange);
+    h.sessions.change(target, "changed");
+    h.sessions.change(other, "later");
+    h.sessions.flush(target);
+    expect(h.writes()).toEqual([[target, "changed"]]);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(h.writes()).toEqual([
+      [target, "changed"],
+      [other, "later"],
+    ]);
+    release();
+    releaseOther();
+  });
+
   it("flushes on the last release and drops edits from retired editors", async () => {
     using h = setup();
     const releaseFirst = h.sessions.acquire(target, h.onPendingChange);

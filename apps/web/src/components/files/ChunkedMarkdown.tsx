@@ -23,6 +23,7 @@ import {
   resolveMarkdownFileLinkMeta,
 } from "~/markdown-links";
 import { FileMarkdownPreview, fileMarkdownBaseDir } from "./FileMarkdownPreview";
+import { EditableMarkdownChunk } from "./RichMarkdownEditor";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
@@ -451,6 +452,12 @@ export function ChunkedMarkdown(props: {
   readonly relativePath: string;
   readonly threadRef: ScopedThreadRef;
   readonly workspaceMutationId: string | null;
+  readonly editing?:
+    | {
+        readonly contents: string;
+        readonly change: (start: number, before: string, next: string) => boolean;
+      }
+    | undefined;
   readonly onTaskListChange?:
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
     | undefined;
@@ -625,7 +632,7 @@ export function ChunkedMarkdown(props: {
   };
 
   // Rows re-render only when this changes; a new workspace revision re-mints their images.
-  const extraData = `${props.workspaceMutationId ?? ""}\0${
+  const extraData = `${Boolean(props.editing)}\0${props.workspaceMutationId ?? ""}\0${
     props.footnotes
       ? `${props.definitions}\0${props.footnotes.stubs}\0${props.footnotes.definitions}\0${props.footnotes.chunkRefs.map((refs) => refs.join(",")).join("|")}`
       : props.definitions
@@ -723,25 +730,35 @@ export function ChunkedMarkdown(props: {
             props.definitions,
             props.footnotes,
           );
+          const preview = {
+            text: prepared.text,
+            cwd: props.cwd,
+            relativePath: props.relativePath,
+            threadRef: props.threadRef,
+            workspaceMutationId: props.workspaceMutationId,
+            className: "mx-auto max-w-4xl px-6",
+            extensions: chunkExtensions(prepared.footnotesMode),
+            onTaskListChange:
+              onTaskListChange &&
+              ((input: { markerOffset: number; checked: boolean }) =>
+                onTaskListChange({
+                  markerOffset: item.start + input.markerOffset - prepared.offsetShift,
+                  checked: input.checked,
+                })),
+          };
           return (
             <div className="pb-5" data-markdown-find-row={item.index}>
-              <FileMarkdownPreview
-                text={prepared.text}
-                cwd={props.cwd}
-                relativePath={props.relativePath}
-                threadRef={props.threadRef}
-                workspaceMutationId={props.workspaceMutationId}
-                className="mx-auto max-w-4xl px-6"
-                extensions={chunkExtensions(prepared.footnotesMode)}
-                onTaskListChange={
-                  onTaskListChange &&
-                  ((input) =>
-                    onTaskListChange({
-                      markerOffset: item.start + input.markerOffset - prepared.offsetShift,
-                      checked: input.checked,
-                    }))
-                }
-              />
+              {props.editing ? (
+                <EditableMarkdownChunk
+                  preview={preview}
+                  source={item.chunk.text}
+                  start={item.start}
+                  wholeFile={props.editing.contents}
+                  onEdit={props.editing.change}
+                />
+              ) : (
+                <FileMarkdownPreview {...preview} />
+              )}
             </div>
           );
         }}

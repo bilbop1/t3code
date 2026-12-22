@@ -172,6 +172,9 @@ export function createFileSaveSessions(deps: FileSaveSessionDeps) {
   return {
     /** Holds the file's session open until the returned release runs. */
     acquire,
+    flush(target: FileSaveTarget): void {
+      sessions.get(fileSaveKey(target))?.coordinator.flush();
+    },
     /** Edits for a file nobody holds open are dropped, so retired editors stay inert. */
     change(target: FileSaveTarget, contents: string): void {
       const session = sessions.get(fileSaveKey(target));
@@ -328,4 +331,8 @@ if (typeof window !== "undefined" && window.desktopBridge === undefined) {
   window.addEventListener?.("beforeunload", (event) => {
     if (isAnyFileChangedOnDisk()) event.preventDefault();
   });
+}
+
+export function flushFileSaveSession(target: FileSaveTarget): void {
+  fileSaveSessions.flush(target);
 }

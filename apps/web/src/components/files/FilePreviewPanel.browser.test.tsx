@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   optimistic: null as ProjectReadFileResult | null,
   optimisticListeners: new Set<() => void>(),
   writeFile: vi.fn(),
+  pending: vi.fn(),
   assetUrl: { _tag: "Loading" } as import("~/assets/assetUrls").AssetUrlState,
   assetUrlForRevision: null as
     | ((revision: string | null | undefined) => import("~/assets/assetUrls").AssetUrlState)
@@ -185,6 +186,7 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
       refresh: state.fileRefresh,
     };
   },
+  getProjectFileContents: () => (state.optimistic ?? state.file)?.contents,
   getOptimisticProjectFileQueryData: () => state.optimistic,
   getUnsavedProjectFile: () =>
     state.optimistic && {
@@ -220,6 +222,7 @@ function setup() {
   state.file = null;
   state.readError = null;
   state.fileRefresh.mockReset();
+  state.pending.mockReset();
   state.optimistic = null;
   state.assetUrl = { _tag: "Loading" };
   state.assetUrlForRevision = null;
@@ -244,12 +247,14 @@ function markdownPreview(
   truncated: boolean,
   contents = "- [ ] Keep the rest of this file\n",
   relativePath = "tasks.md",
+  readOnly = false,
 ) {
   state.file = {
     relativePath,
     contents,
     byteLength: truncated ? 1_200_000 : contents.length,
     truncated,
+    ...(readOnly ? { readOnly: true } : {}),
   };
   return filePreview(relativePath);
 }
@@ -276,7 +281,7 @@ function filePreview(
       onOpenFile={vi.fn()}
       onNavigateFolder={vi.fn()}
       folderTrail={undefined}
-      onPendingChange={vi.fn()}
+      onPendingChange={state.pending}
       selectedFilePending={false}
       workspaceMutationId={workspaceMutationId}
     />
@@ -688,6 +693,129 @@ describe("source file scroll", () => {
   );
 });
 
+describe("editing formatted Markdown", () => {
+  const shortcut = (key: string) =>
+    isMacPlatform(navigator.platform)
+      ? "{Meta>}" + key + "{/Meta}"
+      : "{Control>}" + key + "{/Control}";
+  const withStyles = () => {
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    return { [Symbol.dispose]: () => style.remove() };
+  };
+  it("writes a formatted edit at the clicked paragraph, undoes and redoes, then toggles source", async () => {
+    using _settings = setup();
+    using _style = withStyles();
+    const source =
+      "---\r\ntitle: Internal\r\n---\r\n\r\n# Notes\r\n\r\nFirst paragraph.\r\n\r\nSecond paragraph.\r\n\r\n- [ ] Pending\r\n\r\n| A | B |\r\n|---|---|\r\n| 1 | 2 |\r\n";
+    await using screen = await render(
+      <div className="flex h-96 flex-col">{markdownPreview(false, source, "rich.markdown")}</div>,
+    );
+    await userEvent.click(screen.getByText("Second paragraph."));
+    await expect.element(screen.getByRole("textbox", { name: "File contents" })).toHaveFocus();
+    await userEvent.keyboard("{End}" + shortcut("b") + "New");
+    const edited = source.replace("Second paragraph.", "Second paragraph.**New**");
+    await vi.waitFor(() => expect(state.optimistic?.contents).toBe(edited));
+    expect(screen.container.querySelector("strong")?.textContent).toBe("New");
+    expect(state.pending).toHaveBeenCalledWith("rich.markdown", true);
+    await userEvent.keyboard(shortcut("z"));
+    await vi.waitFor(() => expect(state.optimistic?.contents).toBe(source));
+    await userEvent.keyboard(
+      isMacPlatform(navigator.platform)
+        ? "{Meta>}{Shift>}z{/Shift}{/Meta}"
+        : "{Control>}y{/Control}",
+    );
+    await vi.waitFor(() => expect(state.optimistic?.contents).toBe(edited));
+    await userEvent.keyboard(shortcut("s"));
+    expect(state.writeFile).toHaveBeenLastCalledWith({
+      environmentId,
+      input: {
+        cwd: "/workspace",
+        relativePath: "rich.markdown",
+        contents: edited,
+        ifRevisions: [],
+      },
+    });
+    await vi.waitFor(() => expect(state.pending).toHaveBeenLastCalledWith("rich.markdown", false));
+    await userEvent.click(screen.getByRole("button", { name: "Show markdown source" }));
+    await vi.waitFor(() =>
+      expect(screen.container.querySelector("diffs-container")).not.toBeNull(),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Show rendered markdown" }));
+    await expect.element(screen.getByText("New")).toBeVisible();
+    expect(state.optimistic?.contents).toBe(edited);
+  });
+  it("edits after a task list, then changes the checkbox without disturbing the surrounding source", async () => {
+    using _settings = setup();
+    using _style = withStyles();
+    const source =
+      "# Review\n\n- [x] checked\n- [ ] open\n\n> A quotation\n\nFinal paragraph.\n\n~~~ts\nconst value = 1;\n~~~\n";
+    await using screen = await render(
+      <div className="flex h-96 flex-col">{markdownPreview(false, source, "check.md")}</div>,
+    );
+    await userEvent.click(screen.getByText("Final paragraph."));
+    await userEvent.keyboard("{End} Done");
+    const edited = source.replace("Final paragraph.", "Final paragraph. Done");
+    await vi.waitFor(() => expect(state.optimistic?.contents).toBe(edited));
+    await userEvent.click(screen.getByRole("checkbox").nth(1));
+    await vi.waitFor(() => expect(state.optimistic?.contents).toBe(edited.replace("[ ]", "[x]")));
+  });
+  it("places the first caret inside the clicked word, even with a repeated label", async () => {
+    using _settings = setup();
+    using _style = withStyles();
+    const source = "Start **MMMM** end.\n\nStart **MMMM** end.";
+    await using screen = await render(
+      <div className="flex h-96 flex-col">{markdownPreview(false, source, "caret.md")}</div>,
+    );
+    await userEvent.click(screen.getByText("MMMM", { exact: true }).nth(1));
+    await userEvent.keyboard("X");
+    await vi.waitFor(() =>
+      expect(state.optimistic?.contents).toBe("Start **MMMM** end.\n\nStart **MMXMM** end."),
+    );
+  });
+  it("does not delete an opaque table on a cross-block replacement", async () => {
+    using _settings = setup();
+    const source = "Before\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nAfter";
+    await using screen = await render(markdownPreview(false, source, "protected.md"));
+    await userEvent.click(screen.getByText("Before"));
+    await expect.element(screen.getByRole("textbox", { name: "File contents" })).toHaveFocus();
+    await userEvent.keyboard(shortcut("a") + "x");
+    expect(state.optimistic).toBeNull();
+    await expect.element(screen.getByRole("table")).toBeInTheDocument();
+  });
+  it("rejects a stale edit before React receives the newer file", async () => {
+    using _settings = setup();
+    await using screen = await render(markdownPreview(false, "Original", "stale.md"));
+    await userEvent.click(screen.getByText("Original"));
+    await expect.element(screen.getByRole("textbox", { name: "File contents" })).toHaveFocus();
+    state.file = { ...state.file!, contents: "Newer version" };
+    await userEvent.keyboard("x");
+    expect(state.optimistic).toBeNull();
+    expect(state.writeFile).not.toHaveBeenCalled();
+  });
+  it("retires a previous editor on an external reload", async () => {
+    using _settings = setup();
+    await using screen = await render(markdownPreview(false, "Old content", "reload.md"));
+    await userEvent.click(screen.getByText("Old content"));
+    await expect.element(screen.getByRole("textbox", { name: "File contents" })).toHaveFocus();
+    await screen.rerender(markdownPreview(false, "External version", "reload.md"));
+    await expect.element(screen.getByText("External version")).toBeVisible();
+    expect(screen.container.querySelector("[contenteditable=true]")).toBeNull();
+    expect(state.writeFile).not.toHaveBeenCalled();
+  });
+  it("leaves read-only previews selectable and task boxes disabled", async () => {
+    using _settings = setup();
+    await using screen = await render(
+      markdownPreview(false, "Read only\n\n- [ ] pending", "locked.md", true),
+    );
+    await userEvent.click(screen.getByText("Read only"));
+    expect(screen.container.querySelector("[contenteditable=true]")).toBeNull();
+    await expect.element(screen.getByRole("checkbox")).toBeDisabled();
+    expect(state.writeFile).not.toHaveBeenCalled();
+  });
+});
+
 describe("rendered Markdown task saves", () => {
   it("renders the whole file of a truncated read, read-only", async () => {
     using _settings = setup();
@@ -970,7 +1098,8 @@ describe("rendered Markdown select all", () => {
       expect(text).not.toBeNull();
       return text!;
     });
-    await userEvent.click(start.parentElement!);
+    // A drag starts before click. A completed click would instead open an editing caret.
+    start.parentElement!.closest<HTMLElement>("[data-file-content-focus]")!.focus();
     const selection = document.getSelection()!;
     const selectionChange = () =>
       new Promise((resolve) =>
@@ -1052,7 +1181,7 @@ describe("rendered Markdown keyboard scrolling", () => {
     await vi.waitFor(() => expect(scroller().scrollTop).toBeGreaterThan(0));
   });
 
-  it("pages with Space and Shift+Space instead of typing into the composer", async () => {
+  it("pages read-only previews with Space and Shift+Space instead of typing into the composer", async () => {
     using _settings = setup();
     using _style = withAppCss();
     const typed: string[] = [];
@@ -1063,7 +1192,7 @@ describe("rendered Markdown keyboard scrolling", () => {
     };
     await using _screen = await render(
       <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
-        {markdownPreview(false, longMarkdown, "long.md")}
+        {markdownPreview(false, longMarkdown, "reader.md", true)}
       </div>,
     );
     window.addEventListener("keydown", redirect, true);
