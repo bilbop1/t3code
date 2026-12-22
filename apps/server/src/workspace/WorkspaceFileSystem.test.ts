@@ -721,7 +721,8 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
           const cwdAlias = path.join(parentDir, "workspace-alias");
           yield* writeTextFile(cwd, "docs/README.md", "old\n");
           yield* fileSystem.symlink(path.join(cwd, "docs"), path.join(cwd, "docs-alias"));
-          yield* fileSystem.symlink("docs/README.md", path.join(cwd, "README.md"));
+          const target = path.join("docs", "README.md");
+          yield* fileSystem.symlink(target, path.join(cwd, "README.md"));
           yield* fileSystem.symlink(cwd, cwdAlias);
 
           yield* workspaceFileSystem.writeFile({
@@ -751,7 +752,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
             "# Plan\n",
           );
           expect(yield* fileSystem.readFileString(path.join(cwd, "docs/README.md"))).toBe("new\n");
-          expect(yield* fileSystem.readLink(path.join(cwd, "README.md"))).toBe("docs/README.md");
+          expect(yield* fileSystem.readLink(path.join(cwd, "README.md"))).toBe(target);
           expect(yield* fileSystem.readFileString(path.join(cwd, "notes.md"))).toBe("notes\n");
           expect(yield* fileSystem.readFileString(path.join(cwd, "dotdot.md"))).toBe("dotdot\n");
         }),
