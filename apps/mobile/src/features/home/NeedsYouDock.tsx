@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { deadlineStore } from "@t3tools/client-runtime/clock";
 import {
   type DockCard,
+  dockMachines,
   dockMediaSource,
   dockProjectStyle,
   dockVideoKey,
@@ -346,10 +347,7 @@ function EnvironmentDock({ environmentId }: { readonly environmentId: Environmen
 
 /** The decisions waiting on the user, from every connected machine that serves them. */
 export function NeedsYouDock() {
-  const configs = useAtomValue(environmentServerConfigsAtom);
-  const serving = [...configs].flatMap(([environmentId, config]) =>
-    config.environment.capabilities.needsYou === true ? [{ environmentId }] : [],
-  );
+  const serving = dockMachines(useAtomValue(environmentServerConfigsAtom), null);
   const readable = useEnvironmentsWithScope(serving, AuthFilesystemReadScope);
   return serving
     .filter(({ environmentId }) => readable.has(environmentId))

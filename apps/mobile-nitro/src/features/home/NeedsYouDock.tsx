@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   type DockCard,
+  dockMachines,
   dockMediaSource,
   dockVideoKey,
   isHostOnlyDockUrl,
@@ -28,9 +29,7 @@ import { openUrl } from "../../platform/native.ts";
 import { VideoFilePreview } from "../files/VideoFilePreview.tsx";
 
 const needsYouEnvironmentIdsAtom = Atom.make((get) =>
-  [...get(environmentServerConfigsAtom)].flatMap(([environmentId, config]) =>
-    config.environment.capabilities.needsYou === true ? [environmentId] : [],
-  ),
+  dockMachines(get(environmentServerConfigsAtom), null).map(({ environmentId }) => environmentId),
 ).pipe(
   Atom.withEquality((a: ReadonlyArray<EnvironmentId>, b: ReadonlyArray<EnvironmentId>) =>
     Equal.equals(a, b),

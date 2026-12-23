@@ -1,5 +1,7 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   dockFilePath,
+  dockMachines,
   dockProjectStyle,
   dockVideoKey,
   layoutDockCards,
@@ -7,7 +9,6 @@ import {
 } from "@t3tools/client-runtime/state/needs-you";
 import {
   AuthFilesystemReadScope,
-  AuthOrchestrationReadScope,
   type DockCards,
   type EnvironmentId,
   safeDockUrl,
@@ -22,8 +23,8 @@ import { useOpenInSystemBrowser } from "../../browser/useOpenInSystemBrowser";
 import { useNowAfterDeadlines } from "../../hooks/useDeadline";
 import { usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentQueryData } from "../../state/query";
-import { serverEnvironment } from "../../state/server";
-import { useEnvironmentScope, usePreparedConnection } from "../../state/session";
+import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
+import { useEnvironmentsWithScope, usePreparedConnection } from "../../state/session";
 import { shellEnvironment } from "../../state/shell";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -33,17 +34,16 @@ import "./dock.css";
 const icons = [Box, Layers, Folder, Orbit, Shapes];
 const NO_CARDS: DockCards = [];
 
+/** The decisions waiting on the user, from every connected machine that serves them. */
 export function NeedsYou() {
-  const primary = usePrimaryEnvironment();
-  const environmentId = primary?.environmentId ?? null;
-  const files = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
-  const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
-  return environmentId !== null &&
-    files &&
-    read &&
-    primary?.serverConfig?.environment.capabilities.needsYou ? (
-    <Dock key={environmentId} environmentId={environmentId} />
-  ) : null;
+  const primaryId = usePrimaryEnvironment()?.environmentId ?? null;
+  const machines = dockMachines(useAtomValue(environmentServerConfigsAtom), primaryId);
+  const readable = useEnvironmentsWithScope(machines, AuthFilesystemReadScope);
+  return machines
+    .filter(({ environmentId }) => readable.has(environmentId))
+    .map(({ environmentId, name }) => (
+      <Dock key={environmentId} environmentId={environmentId} machine={name} />
+    ));
 }
 
 const snoozeKey = (environmentId: EnvironmentId, id: string) => `needs-you:${environmentId}:${id}`;
@@ -56,7 +56,14 @@ function readSnooze(environmentId: EnvironmentId, id: string): number {
   }
 }
 
-function Dock({ environmentId }: { environmentId: EnvironmentId }) {
+function Dock({
+  environmentId,
+  machine,
+}: {
+  environmentId: EnvironmentId;
+  /** Names the machine when it is not this window's own. */
+  machine: string | null;
+}) {
   const gt = useGT();
   const cards =
     useEnvironmentQueryData(serverEnvironment.needsYou({ environmentId, input: {} })) ?? NO_CARDS;
@@ -91,6 +98,8 @@ function Dock({ environmentId }: { environmentId: EnvironmentId }) {
     if (!url) return;
     const path = dockFilePath(url);
     if (path !== null) {
+      // Revealing it would open a window on the other machine.
+      if (!onHost) return;
       void reveal({ environmentId, input: { cwd: path, editor: "file-manager", reveal: true } });
     } else void open(url);
   };
@@ -98,6 +107,7 @@ function Dock({ environmentId }: { environmentId: EnvironmentId }) {
     <section data-slot="needs-you" aria-label={gt`Needs You`}>
       <h2>
         <T>Needs You</T> <span>{openCount}</span>
+        {machine !== null ? <span>{machine}</span> : null}
       </h2>
       {groups.map(({ group, items }) => (
         <div key={group}>
@@ -142,17 +152,19 @@ function Dock({ environmentId }: { environmentId: EnvironmentId }) {
                     />
                   );
                 })}
-                {card.actions.map((action) => (
-                  <SharedTooltipTrigger
-                    key={`${action.label}
+                {card.actions
+                  .filter((action) => onHost || dockFilePath(action.url) === null)
+                  .map((action) => (
+                    <SharedTooltipTrigger
+                      key={`${action.label}
 ${action.url}`}
-                    render={<button type="button" onClick={() => visit(action.url)} />}
-                    label={action.url}
-                  >
-                    {action.label}
-                    <ArrowUpRight size={12} />
-                  </SharedTooltipTrigger>
-                ))}
+                      render={<button type="button" onClick={() => visit(action.url)} />}
+                      label={action.url}
+                    >
+                      {action.label}
+                      <ArrowUpRight size={12} />
+                    </SharedTooltipTrigger>
+                  ))}
               </article>
             );
           })}

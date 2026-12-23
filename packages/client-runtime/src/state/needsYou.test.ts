@@ -1,6 +1,13 @@
 import { expect, it } from "vite-plus/test";
 
-import { dockMediaSource, formatDockDuration, layoutDockCards, snoozeUntil } from "./needsYou.ts";
+import { EnvironmentId } from "@t3tools/contracts";
+import {
+  dockMachines,
+  dockMediaSource,
+  formatDockDuration,
+  layoutDockCards,
+  snoozeUntil,
+} from "./needsYou.ts";
 
 it("asks the host to sign a file, and skips loopback addresses on another device", () => {
   expect(dockMediaSource("file:///F:/out/final%20cut.mp4", false)).toEqual({
@@ -43,4 +50,30 @@ it.each([
   [3723, "1:02:03"],
 ])("formats %s seconds as %s", (seconds, label) => {
   expect(formatDockDuration(seconds)).toBe(label);
+});
+
+it("lists every machine with cards, this one first and the others by name", () => {
+  const machine = (id: string, label: string, needsYou: boolean) =>
+    [
+      EnvironmentId.make(id),
+      {
+        environment: { label, capabilities: { repositoryIdentity: true, needsYou } },
+      },
+    ] as const;
+  const configs = new Map([
+    machine("b", "Tower", true),
+    machine("a", "Desktop", true),
+    machine("c", "Laptop", true),
+    machine("d", "Idle", false),
+  ]);
+  expect(dockMachines(configs, EnvironmentId.make("c")).map(({ name }) => name)).toEqual([
+    null,
+    "Desktop",
+    "Tower",
+  ]);
+  expect(dockMachines(configs, null).map(({ name }) => name)).toEqual([
+    "Desktop",
+    "Laptop",
+    "Tower",
+  ]);
 });

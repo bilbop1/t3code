@@ -2,6 +2,8 @@ import {
   type AssetResource,
   type DockCards,
   type DockVideo,
+  type EnvironmentId,
+  type ExecutionEnvironmentDescriptor,
   safeDockUrl,
 } from "@t3tools/contracts";
 import { isLoopbackHost } from "@t3tools/shared/preview";
@@ -40,6 +42,23 @@ export function layoutDockCards(
     waiting: cards.filter((card) => card.waiting),
     snoozed: cards.filter((card) => !card.waiting && paused(card)),
   };
+}
+
+/** The machines whose cards a client lists: its own first, unnamed, then the others by name. */
+export function dockMachines(
+  configs: ReadonlyMap<
+    EnvironmentId,
+    { readonly environment: Pick<ExecutionEnvironmentDescriptor, "label" | "capabilities"> }
+  >,
+  ownEnvironmentId: EnvironmentId | null,
+) {
+  return [...configs]
+    .flatMap(([environmentId, { environment }]) =>
+      environment.capabilities.needsYou === true
+        ? [{ environmentId, name: environmentId === ownEnvironmentId ? null : environment.label }]
+        : [],
+    )
+    .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
 }
 
 /** The host path of a file:/// address, or null for any other address. */

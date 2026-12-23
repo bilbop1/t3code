@@ -124,6 +124,8 @@ A card shows a video for each entry in `videos`, for a `video_url`, and for any 
 
 Only `url` is required. Use a `file:///` path for a file on the server's machine: the server signs a seekable address for each client, so it also plays on a phone. An `http` or `https` address must be reachable from the device that plays it. A `localhost` address plays only on the server's own machine.
 
+Every client shows the cards of each connected machine that has a ledger, so one ledger on one machine is enough.
+
 The server reads the file and serves display fields to authenticated clients with filesystem read access. Use ordinary navigation links without credentials or side effects. HTTP and HTTPS open in a browser. Local file URLs reveal the path in the host file manager when permitted. No ledger writes, approvals or submissions happen here.
 
 ## Explore your history
