@@ -298,6 +298,12 @@ import {
   useDraftTerminalLabels,
   useSidebarDrafts,
 } from "./sidebar/SidebarDraftBlock";
+import { SidebarThreadGroupFolder } from "./sidebar/SidebarThreadGroupFolder";
+import { useThreadGroupFolders } from "../state/threadGroupFolders";
+import {
+  threadGroupFolderKey,
+  type ThreadGroupArrangement,
+} from "@t3tools/client-runtime/state/thread-group-folders";
 import {
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
@@ -444,6 +450,7 @@ interface SidebarThreadPartitionInput {
   readonly workingShelfEnabled: boolean;
   /** Boring mode: folders list active threads by the user's latest message. */
   readonly sortActiveBySend: boolean;
+  readonly groupArrangement: ThreadGroupArrangement;
   // Snooze wakes and the Working shelf's exit grace depend on the clock, so the
   // precise snooze-wake tick and the inbox tracker's expiry version are inputs:
   // a new key repartitions without waking the root on every wall-clock minute.
@@ -595,6 +602,8 @@ function useSidebarThreads(input: {
       ? settledTail.count
       : THREAD_LIST_SETTLED_INITIAL_COUNT;
 
+  const groupSortOrder = useClientSettings((s) => s.sidebarThreadGroupSortOrder);
+  const threadGroupFolders = useThreadGroupFolders();
   const partition = partitionSidebarThreads({
     threads,
     scopedProjectKeys,
@@ -604,6 +613,7 @@ function useSidebarThreads(input: {
     optimisticDrop,
     workingShelfEnabled,
     sortActiveBySend: folderGroups !== null,
+    groupArrangement: { sort: groupSortOrder, folders: threadGroupFolders },
     clockKey: `${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
 
@@ -764,6 +774,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     sortActiveBySend,
     isWorking: inboxObservation.isWorking,
     inboxReturnAt: inboxObservation.returnedAt,
+    groupArrangement: input.groupArrangement,
     sortSettled,
     overrideThread:
       optimisticDrop === null
@@ -1516,20 +1527,32 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
 
   const setThreadGroups = useSetThreadGroups();
-  const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
-    useSidebarOutlines({
-      sections: [
-        ["pinned", pinnedThreads],
-        ["active", projectFolders === null ? activeThreads : []],
-        ["working", workingShelfExpanded ? visibleWorkingThreads : []],
-        ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
-        ["settled", settledShelfExpanded ? renderedSettledThreads : []],
-      ],
-      routeKey: routeRowThreadKey,
-      threadKeys: allOrderedThreadKeys,
-      settledThreads,
-      loadedThreads: threads,
-    });
+  const groupSortIsManual = useClientSettings(
+    (settings) => settings.sidebarThreadGroupSortOrder === "manual",
+  );
+  const threadGroupFolders = useThreadGroupFolders();
+  const {
+    outlines,
+    groupOutlines,
+    groupOutlinesByGroup,
+    toggleGroup,
+    groupFolders,
+    toggleFolder,
+    orderedThreadKeys,
+  } = useSidebarOutlines({
+    sections: [
+      ["pinned", pinnedThreads],
+      ["active", projectFolders === null ? activeThreads : []],
+      ["working", workingShelfExpanded ? visibleWorkingThreads : []],
+      ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
+      ["settled", settledShelfExpanded ? renderedSettledThreads : []],
+    ],
+    routeKey: routeRowThreadKey,
+    threadKeys: allOrderedThreadKeys,
+    settledThreads,
+    loadedThreads: threads,
+    folders: threadGroupFolders,
+  });
   const pinnedByGroup = pinnedThreadsByGroup(threads);
   const groupPinTargets = (outline: Parameters<typeof SidebarThreadGroup>[0]["outline"]) =>
     threadGroupPinTargets(
@@ -2478,13 +2501,31 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const rowsOf = (
       list: readonly EnvironmentThreadShell[],
       section: SidebarSection,
-    ): SidebarListItem[] =>
-      list.flatMap((thread): SidebarListItem[] => {
+    ): SidebarListItem[] => {
+      const placedFolders = new Set<string>();
+      return list.flatMap((thread): SidebarListItem[] => {
         const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
         const outline = outlines.get(key);
         if (!outline) return [{ kind: "thread", key, section }];
         const group = outline.group.id;
+        const folder =
+          outline.folder === null
+            ? undefined
+            : groupFolders.get(threadGroupFolderKey(outline.folder));
+        const opensFolder = folder !== undefined && !placedFolders.has(folder.id);
+        if (opensFolder) placedFolders.add(folder.id);
         return [
+          ...(opensFolder
+            ? [
+                {
+                  kind: "folder" as const,
+                  key: folder.id,
+                  section: "active" as const,
+                  name: folder.name,
+                  ...(folder.collapsed ? { collapsed: true as const } : {}),
+                },
+              ]
+            : []),
           ...(outline.members[0] === thread
             ? [
                 {
@@ -2492,7 +2533,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   key: outline.id,
                   section,
                   group,
-                  ...(outline.collapsed ? { collapsed: true as const } : {}),
+                  ...(outline.collapsed || folder?.collapsed ? { collapsed: true as const } : {}),
+                  ...(folder?.collapsed ? { hidden: true as const } : {}),
                 },
               ]
             : []),
@@ -2502,10 +2544,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             section,
             group,
             // A collapsed group keeps the open thread's row, so the user can see where they are.
-            ...(outline.collapsed && key !== routeRowThreadKey ? { hidden: true } : {}),
+            ...((outline.collapsed || folder?.collapsed) && key !== routeRowThreadKey
+              ? { hidden: true }
+              : {}),
           },
         ];
       });
+    };
     // Boring mode keeps a pinned open project or one the user filtered to, so it can start a thread.
     if (
       !hasProjectFolders &&
@@ -2549,8 +2594,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           item.key +
           (item.kind === "thread" && item.group
             ? ":" + item.group + (item.hidden ? ":hidden" : "")
-            : item.kind === "group" && item.collapsed
-              ? ":collapsed"
+            : item.kind !== "thread" && item.collapsed
+              ? ":collapsed" + (item.kind === "group" && item.hidden ? ":hidden" : "")
               : ""),
     )
     .join("\n");
@@ -4114,6 +4159,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               : null
                           }
                           activeGroup={outline?.active}
+                          inGroupFolder={outline?.folder != null}
                           groupTint={
                             groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
                           }
@@ -4218,9 +4264,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       />,
                     ];
                     for (const item of sidebarListItems) {
+                      if (item.kind === "folder") {
+                        const folder = groupFolders.get(item.key);
+                        if (folder)
+                          items.push(
+                            <SidebarThreadGroupFolder
+                              key={folder.id}
+                              folder={folder}
+                              onToggle={() => toggleFolder(folder.name)}
+                            />,
+                          );
+                        continue;
+                      }
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);
-                        if (!outline) continue;
+                        if (!outline || item.hidden) continue;
                         const pinTargets = groupPinTargets(outline);
                         items.push(
                           <SidebarThreadGroup
@@ -4239,7 +4297,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             onPin={pinThreadGroup}
                             contextDrag={isContextDrag}
                             draggable={
-                              (item.section === "pinned" || item.section === "active") &&
+                              (item.section === "pinned" ||
+                                (item.section === "active" && groupSortIsManual)) &&
                               optimisticDrop === null
                             }
                             timestampFormat={timestampFormat}

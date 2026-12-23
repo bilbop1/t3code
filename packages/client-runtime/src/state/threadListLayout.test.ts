@@ -187,7 +187,9 @@ describe("buildThreadListItems", () => {
       snoozeLabelNow: NOW,
     });
 
-    const heading = layout.groupHeadings![0]!.heading;
+    const [first] = layout.groupHeadings!;
+    if (!first || !("heading" in first)) throw new Error("Active starts with a group heading");
+    const { heading } = first;
 
     expect(heading.group.icon).toEqual(icon);
     expect(threadGroupEditTargets(threads, groupA.id).map((thread) => thread.id)).toEqual([
@@ -230,6 +232,102 @@ describe("buildThreadListItems", () => {
   });
 });
 
+describe("group arrangement", () => {
+  const at = (minute: number) => `2026-06-01T00:${String(minute).padStart(2, "0")}:00.000Z`;
+  const thread = (id: string, group: string | null, minute: number) => ({
+    ...active!,
+    id: ThreadId.make(id),
+    latestRun: null,
+    latestUserMessageAt: at(minute),
+    // A reply being written moves only this; it must not reorder groups.
+    updatedAt: at(59 - minute),
+    group: group === null ? null : { id: group, name: group },
+  });
+  const threads = [
+    thread("loose", null, 50),
+    thread("music", "Music", 5),
+    thread("taxes", "Taxes", 10),
+    thread("rally-old", "Rally", 1),
+    thread("rally-new", "Rally", 40),
+    thread("farm", "Farm", 20),
+    thread("tools", "Tools", 30),
+  ];
+  const folders = new Map([
+    ["Farm", "Channels"],
+    ["Rally", "Channels"],
+    ["Taxes", "Money"],
+  ]);
+  const list = (
+    sort: "recent" | "name" | "manual",
+    options: { working?: string; toggled?: string[]; selected?: string } = {},
+  ) => {
+    const layout = buildThreadListItems({
+      threads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      workingShelfEnabled: true,
+      isWorking: (row) => row.id === options.working,
+      groupArrangement: { sort, folders },
+      toggledGroupKeys: new Set(options.toggled),
+      selectedThreadKey: options.selected ? `${active!.environmentId}:${options.selected}` : null,
+    });
+    return buildThreadListRowItems({ ...layout, pendingTasks: [] }).map((row) =>
+      row.type === "list-group-folder"
+        ? `[${row.folder.name} ${row.folder.groupCount}/${row.folder.threadCount}]`
+        : row.type === "list-group"
+          ? `${row.heading.folder ? "  " : ""}${row.heading.group.name}`
+          : row.type === "list-thread"
+            ? row.item.thread.id
+            : row.type,
+    );
+  };
+
+  it("floats the group and folder with the newest activity, and keeps loose threads last", () => {
+    expect(list("recent")).toEqual([
+      "[Channels 2/3]",
+      "  Rally",
+      "rally-new",
+      "rally-old",
+      "  Farm",
+      "farm",
+      "Tools",
+      "tools",
+      "[Money 1/1]",
+      "  Taxes",
+      "taxes",
+      "Music",
+      "music",
+      "loose",
+    ]);
+  });
+
+  it("puts a group with a working thread above newer idle ones", () => {
+    const rows = list("recent", { working: "music" });
+    expect(rows.slice(0, 3)).toEqual(["Music", "music", "[Channels 2/3]"]);
+  });
+
+  it("orders by name, with a folder at its own name", () => {
+    expect(list("name").filter((row) => !threads.some((item) => item.id === row))).toEqual([
+      "[Channels 2/3]",
+      "  Farm",
+      "  Rally",
+      "[Money 1/1]",
+      "  Taxes",
+      "Music",
+      "Tools",
+    ]);
+  });
+
+  it("hides a collapsed folder's groups but keeps the open thread", () => {
+    expect(list("recent", { toggled: ["folder:Channels"], selected: "farm" }).slice(0, 3)).toEqual([
+      "[Channels 2/3]",
+      "farm",
+      "Tools",
+    ]);
+  });
+});
+
 it("runs a group heading's Pin and Snooze on the group's current threads", () => {
   const group = { id: "group-a", name: "Alpha" };
   const pinnedAt = "2026-06-01T00:00:00.000Z";
@@ -239,9 +337,16 @@ it("runs a group heading's Pin and Snooze on the group's current threads", () =>
     // Pinned on a machine the list filters out: it would keep the group in Pinned.
     { ...settledOther!, environmentId: EnvironmentId.make("hidden"), pinnedAt, group },
   ];
-  const headingIn = (environmentId: EnvironmentId | null, list = threads) =>
-    buildThreadListItems({ threads: list, environmentId, searchQuery: "", now: NOW })
-      .groupHeadings![0]!.heading;
+  const headingIn = (environmentId: EnvironmentId | null, list = threads) => {
+    const [first] = buildThreadListItems({
+      threads: list,
+      environmentId,
+      searchQuery: "",
+      now: NOW,
+    }).groupHeadings!;
+    if (!first || !("heading" in first)) throw new Error("The list starts with a group heading");
+    return first.heading;
+  };
   const ids = (plan: ReturnType<typeof resolveThreadGroupHeadingAction>) =>
     "threads" in plan ? [plan.kind, plan.threads.map((thread) => thread.id)] : [plan.kind];
 

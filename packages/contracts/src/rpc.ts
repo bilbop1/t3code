@@ -200,6 +200,7 @@ import {
   ReviewDiffPreviewResult,
 } from "./review.ts";
 import { KeybindingsConfigError } from "./keybindings.ts";
+import { DockCards } from "./needsYou.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
   ProviderMcpSignInCompleteInput,
@@ -659,6 +660,7 @@ export const WS_METHODS = {
   serverRunStorageCleanup: "server.runStorageCleanup",
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
+  serverListNeedsYou: "server.listNeedsYou",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
   peerLinksNames: "peerLinks.names",
@@ -1045,6 +1047,12 @@ const WsServerGetStorageCleanupReportRpc = Rpc.make(WS_METHODS.serverGetStorageC
   payload: Schema.Struct({}),
   success: Schema.NullOr(StorageCleanupReport),
   stream: true,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsServerListNeedsYouRpc = Rpc.make(WS_METHODS.serverListNeedsYou, {
+  payload: Schema.Struct({}),
+  success: DockCards,
   error: EnvironmentAuthorizationError,
 });
 
@@ -2823,6 +2831,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRunStorageCleanupRpc,
   WsServerGetStorageCleanupReportRpc,
   WsServerGetDatabaseStorageRpc,
+  WsServerListNeedsYouRpc,
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,
   WsServerUpdateSettingsRpc,

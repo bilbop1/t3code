@@ -438,6 +438,7 @@ export function applyServerSettingsPatch(
     textGenerators: textGeneratorsPatch,
     secretProviders: secretProvidersPatch,
     sourceControlHosts: sourceControlHostsPatch,
+    threadGroupFolders: threadGroupFoldersPatch,
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
     mcpServers: mcpServersPatch,
@@ -605,6 +606,14 @@ export function applyServerSettingsPatch(
       : {}),
     ...(patch.providerInstances !== undefined
       ? { providerInstances: patch.providerInstances }
+      : {}),
+    ...(threadGroupFoldersPatch !== undefined
+      ? {
+          threadGroupFolders: mergeSettingsEntries(
+            current.threadGroupFolders,
+            threadGroupFoldersPatch,
+          ),
+        }
       : {}),
     // A set layout replaces the old one whole, so `{}` restores the stock layout.
     ...(patch.defaultSidebarRowLayout !== undefined

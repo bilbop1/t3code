@@ -16,6 +16,8 @@ import { buildThreadListRowItems, threadListRowsAreEqual } from "./threadList";
 import { isSimpleActiveInsertion } from "./thread-list-scroll-anchor";
 import { useThreadList, useThreadListSnoozePresets } from "./useThreadList";
 
+const MANUAL_ARRANGEMENT = { sort: "manual", folders: new Map<string, string>() } as const;
+
 vi.mock("../../state/threads", () => ({
   olderSettledThreads: { shelfAtom: vi.fn() },
   threadFamilies: { mountRows: () => () => {} },
@@ -64,6 +66,7 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
     snoozedShelfExpanded: false,
     settledShelfExpanded: true,
     selectedThreadKey: null,
+    groupArrangement: MANUAL_ARRANGEMENT,
   };
   const seen: Array<ReturnType<typeof useThreadList>> = [];
   function Probe(props: { input: typeof input; tab: string }) {
@@ -346,6 +349,7 @@ it("keeps list layout, resolvers, and unaffected rows stable across 12 hosts bec
       snoozedShelfExpanded: false,
       settledShelfExpanded: false,
       selectedThreadKey: null,
+      groupArrangement: MANUAL_ARRANGEMENT,
     });
     useLayoutEffect(() => {
       seen.push({ list, snoozePresets, providerResolver, firstProvider });
@@ -551,6 +555,7 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
       snoozedShelfExpanded: true,
       settledShelfExpanded: true,
       selectedThreadKey: null,
+      groupArrangement: MANUAL_ARRANGEMENT,
     });
     useLayoutEffect(() => {
       latest = result;

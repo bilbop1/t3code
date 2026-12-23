@@ -1,3 +1,5 @@
+import { THREAD_GROUP_SORT_ORDER_LABELS } from "@t3tools/client-runtime/state/thread-group-folders";
+import { ThreadGroupSortOrder } from "@t3tools/contracts/settings";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
@@ -62,6 +64,7 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
+  ArrowDownWideNarrowIcon,
   AppWindowIcon,
   ArrowLeftIcon,
   BotIcon,
@@ -547,6 +550,7 @@ function OpenCommandPaletteDialog(props: {
     if (value === "action:open-thread-pull-requests") preloadThreadPullRequestsPanel();
   }
   const clientSettings = useClientSettings(selectCommandPaletteClientSettings);
+  const threadGroupSortOrder = useClientSettings((s) => s.sidebarThreadGroupSortOrder);
   const boringSidebarEnabled = useClientSettings((settings) =>
     settings.labsWarningAccepted ? settings.boringSidebarEnabled : null,
   );
@@ -2018,6 +2022,19 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push(changeAppearanceItem);
 
   actionItems.push(themeEditorItem);
+
+  for (const order of ThreadGroupSortOrder.literals) {
+    if (order === threadGroupSortOrder) continue;
+    const label = messages(THREAD_GROUP_SORT_ORDER_LABELS[order]);
+    actionItems.push({
+      kind: "action",
+      value: `action:sort-thread-groups:${order}`,
+      title: gt`Sort thread groups by: ${{ order: label }}`,
+      searchTerms: ["sort thread groups", "sidebar order", order, label],
+      icon: <ArrowDownWideNarrowIcon className={ITEM_ICON_CLASS} />,
+      run: () => updateClientSettings({ sidebarThreadGroupSortOrder: order }),
+    });
+  }
 
   if (boringSidebarEnabled !== null) {
     actionItems.push({

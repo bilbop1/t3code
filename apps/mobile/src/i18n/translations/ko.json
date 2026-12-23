@@ -112,6 +112,7 @@
   "a2a632e48a4cb54c": "이 프로젝트를 아직 불러오지 않았습니다.",
   "8ad88d03b55218b9": "이 환경에서 사용할 수 있는 모델이 없습니다.",
   "adfbaeb670de7c00": "초안은 이 세션에 보관되지만 이 기기에 저장할 수 없습니다.",
+  "fbe639e18496627c": "Could not update the folder",
   "fc1c573f44c6329b": "스레드를 시작할 수 없습니다.",
   "09c44e6aaef78c23": "풀 리퀘스트를 체크아웃할 수 없습니다.",
   "370aa14a5261f671": "PR 워크트리에 로컬 변경 사항이 있어 PR HEAD로 업데이트할 수 없습니다. 변경 사항을 해결한 후 다시 시도하세요.",
@@ -564,6 +565,7 @@
     ]
   ],
   "ab72d114d0d156a9": "저장",
+  "50feb45961cf155f": "Rename folder",
   "23597fffacbcda41": "보기를 저장할 수 없습니다",
   "d56ee365797fccd0": "보기",
   "615a9ee126070fb6": "현재 보기 저장…",
@@ -637,6 +639,10 @@
   "55ea72d3bd6f2b84": ["강제 중지하면 ", ["name"], "의 프로세스를 종료하고 해당 턴을 끝냅니다."],
   "59e5d2811cc6d5c8": "강제 중지",
   "88f29e56d5447e8d": "중지하는 중...",
+  "28aefc54d466ddfb": [["title"], " plays on your computer only"],
+  "385273b4f0f6e0ff": "Needs You",
+  "afbac28bf1191db0": ["Waiting on prerequisites · ", ["count"]],
+  "fb451f7b6ea0f82a": ["Restore ", ["title"]],
   "40bad16ca15b4cb8": "보류 중인 작업을 삭제할까요?",
   "e79a1499ca2576eb": [
     "“",
@@ -674,6 +680,9 @@
   ],
   "1f2a2df3d9d79339": [["section"], "(", ["count"], ")"],
   "d5b0e09ba936e07b": "작업 중",
+  "3e8c3104d09379d8": "Remove folder, keep groups",
+  "fc8a443de48f7468": "Sort groups by",
+  "18876f5848576ba7": ["Folder actions for ", ["name"]],
   "7a5fe3b80532692e": "그룹 미루기",
   "9d9449dceadb1b2c": [
     [
@@ -2473,6 +2482,7 @@
   "2d305326dda2e5da": "시스템 기본값",
   "dc07aa37cbf0c321": "프로젝트 그룹화",
   "8350874538c8d96b": "설정 → 프로젝트에서 사용됩니다.",
+  "b388aa9f1229034f": "Thread group order",
   "6274c9c302ffafc6": "사이드바",
   "b7b0662e634f2b0f": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "557a6e22489fb58d": "작업 중 섹션",
@@ -3377,6 +3387,8 @@
   "423bf0fb5c489b8d": "확인",
   "52b7ac343f4aa5c7": "터미널을 닫지 못했습니다",
   "69b4919df47f81df": "연결을 확인하고 다시 시도하세요.",
+  "b746ff89419e03ef": "New folder",
+  "d5c8fa1b5d3127db": "Folder name",
   "97196ff1a8153a06": "표시된 출력 첨부",
   "133051b985374ef8": ["A- ", ["size"], "pt"],
   "b0eddf61344bdb0f": ["A+ ", ["size"], "pt"],
@@ -7726,6 +7738,8 @@
   "dd07bcf545851ad4": "OpenAI에 피드백을 보낼 수 없습니다",
   "b194c0c461e28712": ["OpenAI에 피드백을 보냈습니다.\n\n스레드 ID: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["OpenAI에 피드백을 보낼 수 없습니다.\n\n", ["errorMessage"]],
+  "05fac5d02583f029": "Recent activity",
+  "a0d235e2e38f9a13": "Manual",
   "99176868269d7231": "더 보기",
   "945d51eefb352167": "게스트가 이 스레드에 메시지를 보냈습니다. 스레드를 미루기 전에 확인하세요.",
   "9d8419ae066f8832": "순서 변경",
@@ -10961,6 +10975,9 @@
     }
   ],
   "da26d922c7e1895b": [["name"], " 강제 중지"],
+  "fa3d306522ef2b8e": "Open full size",
+  "8f3d74e503cf8bac": ["Snooze ", ["title"], " for two hours"],
+  "ce976516f16045c7": ["Needs You, ", ["count"]],
   "c4664e872a13bbbb": "환경별 스레드 필터",
   "52df2c66071357de": "프로젝트별 스레드 필터",
   "e0b74d6b4e32d3af": "스레드 필터 재설정",
@@ -13006,6 +13023,9 @@
   "ccc1e5c173b087a2": "단순 사이드바(프로젝트별 그룹화)",
   "016a8894ec3445da": "스레드 그룹 해제",
   "dabce79473702a2b": "그룹 다시 표시",
+  "2fee5f234c9e2750": "Move to folder",
+  "eaae62c59e280f49": "New folder…",
+  "224dd9c6e37cf825": "Remove from folder",
   "eb14d290369ac632": "그룹 미루기…",
   "4c8a1ee83d5e3939": "그룹을 미룰 수 없습니다",
   "0d3c18666db35887": [["name"], " 그룹 작업"],
@@ -13053,6 +13073,17 @@
   "0b27c2ea7684e0ce": [["project"], ", 실패"],
   "14f5d6a341385b4b": [["project"], ", 완료"],
   "330909a8f9f827e3": [["project"], ", 작업 중"],
+  "7c8917d2c83215d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " group"],
+        "other": [["count"], " groups"]
+      }
+    ]
+  ],
+  "4b4347a583a51a97": "Needs you",
   "ef49c6f22f633457": "고정됨",
   "aeb972e11dbabcdc": "기타 환경",
   "58781dc210c29b9b": "고정",

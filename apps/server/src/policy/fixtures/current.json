@@ -133,6 +133,7 @@
       "locked": true
     },
     "textGenerators": { "value": {}, "locked": true },
+    "threadGroupFolders": { "value": {}, "locked": true },
     "threadGroupsEnabled": { "value": false, "locked": true },
     "threadTitleInstructions": { "value": "", "locked": true },
     "usageHistoryRetentionDays": { "value": 92, "locked": true },

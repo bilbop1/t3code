@@ -112,6 +112,7 @@
   "a2a632e48a4cb54c": "Este projeto ainda não foi carregado.",
   "8ad88d03b55218b9": "Nenhum modelo disponível neste ambiente.",
   "adfbaeb670de7c00": "Os rascunhos são mantidos nesta sessão, mas não puderam ser salvos neste dispositivo.",
+  "fbe639e18496627c": "Could not update the folder",
   "fc1c573f44c6329b": "Não foi possível iniciar a thread.",
   "09c44e6aaef78c23": "Não foi possível fazer checkout do pull request.",
   "370aa14a5261f671": "O worktree do PR tem alterações locais e não pôde ser atualizado para o head do PR. Resolva-as antes de tentar novamente.",
@@ -580,6 +581,7 @@
     ]
   ],
   "ab72d114d0d156a9": "Salvar",
+  "50feb45961cf155f": "Rename folder",
   "23597fffacbcda41": "Não foi possível salvar a visualização",
   "d56ee365797fccd0": "Visualizações",
   "615a9ee126070fb6": "Salvar visualização atual…",
@@ -653,6 +655,10 @@
   "55ea72d3bd6f2b84": ["Forçar a parada encerra os processos de ", ["name"], " e o turno dele."],
   "59e5d2811cc6d5c8": "Forçar parada",
   "88f29e56d5447e8d": "Parando...",
+  "28aefc54d466ddfb": [["title"], " plays on your computer only"],
+  "385273b4f0f6e0ff": "Needs You",
+  "afbac28bf1191db0": ["Waiting on prerequisites · ", ["count"]],
+  "fb451f7b6ea0f82a": ["Restore ", ["title"]],
   "40bad16ca15b4cb8": "Excluir tarefa pendente?",
   "e79a1499ca2576eb": [
     "“",
@@ -691,6 +697,9 @@
   ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "Trabalhando",
+  "3e8c3104d09379d8": "Remove folder, keep groups",
+  "fc8a443de48f7468": "Sort groups by",
+  "18876f5848576ba7": ["Folder actions for ", ["name"]],
   "7a5fe3b80532692e": "Adiar grupo",
   "9d9449dceadb1b2c": [
     [
@@ -2565,6 +2574,7 @@
   "2d305326dda2e5da": "Padrão do sistema",
   "dc07aa37cbf0c321": "Agrupamento de projetos",
   "8350874538c8d96b": "Usado por Configurações → Projetos.",
+  "b388aa9f1229034f": "Thread group order",
   "6274c9c302ffafc6": "Barra lateral",
   "b7b0662e634f2b0f": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "557a6e22489fb58d": "Seção Trabalhando",
@@ -3488,6 +3498,8 @@
   "423bf0fb5c489b8d": "Confirmar",
   "52b7ac343f4aa5c7": "Não foi possível fechar o terminal",
   "69b4919df47f81df": "Verifique a conexão e tente novamente.",
+  "b746ff89419e03ef": "New folder",
+  "d5c8fa1b5d3127db": "Folder name",
   "97196ff1a8153a06": "Anexar saída visível",
   "133051b985374ef8": ["A- ", ["size"], " pt"],
   "b0eddf61344bdb0f": ["A+ ", ["size"], " pt"],
@@ -8242,6 +8254,8 @@
   "dd07bcf545851ad4": "Não foi possível enviar o feedback para a OpenAI",
   "b194c0c461e28712": ["Feedback enviado para a OpenAI.\n\nID da thread: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Não foi possível enviar o feedback para a OpenAI.\n\n", ["errorMessage"]],
+  "05fac5d02583f029": "Recent activity",
+  "a0d235e2e38f9a13": "Manual",
   "99176868269d7231": "Mais",
   "945d51eefb352167": "Um convidado enviou uma mensagem para esta thread. Revise-a antes de adiar a thread.",
   "9d8419ae066f8832": "Reordenar",
@@ -11638,6 +11652,9 @@
     }
   ],
   "da26d922c7e1895b": ["Forçar parada de ", ["name"]],
+  "fa3d306522ef2b8e": "Open full size",
+  "8f3d74e503cf8bac": ["Snooze ", ["title"], " for two hours"],
+  "ce976516f16045c7": ["Needs You, ", ["count"]],
   "c4664e872a13bbbb": "Filtrar threads por ambiente",
   "52df2c66071357de": "Filtrar threads por projeto",
   "e0b74d6b4e32d3af": "Redefinir filtros de threads",
@@ -13801,6 +13818,9 @@
   "ccc1e5c173b087a2": "Barra lateral sem graça (agrupar por projeto)",
   "016a8894ec3445da": "Desagrupar threads",
   "dabce79473702a2b": "Reativar grupo",
+  "2fee5f234c9e2750": "Move to folder",
+  "eaae62c59e280f49": "New folder…",
+  "224dd9c6e37cf825": "Remove from folder",
   "eb14d290369ac632": "Adiar grupo…",
   "4c8a1ee83d5e3939": "Não foi possível adiar o grupo",
   "0d3c18666db35887": ["Ações do grupo ", ["name"]],
@@ -13850,6 +13870,17 @@
   "0b27c2ea7684e0ce": [["project"], ", falhou"],
   "14f5d6a341385b4b": [["project"], ", pronto"],
   "330909a8f9f827e3": [["project"], ", trabalhando"],
+  "7c8917d2c83215d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " group"],
+        "other": [["count"], " groups"]
+      }
+    ]
+  ],
+  "4b4347a583a51a97": "Needs you",
   "ef49c6f22f633457": "Fixados",
   "aeb972e11dbabcdc": "Outros ambientes",
   "58781dc210c29b9b": "Fixar",

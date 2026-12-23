@@ -1,3 +1,5 @@
+import { THREAD_GROUP_SORT_ORDER_LABELS } from "@t3tools/client-runtime/state/thread-group-folders";
+import { DEFAULT_THREAD_GROUP_SORT_ORDER, ThreadGroupSortOrder } from "@t3tools/contracts/settings";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
@@ -75,9 +77,35 @@ export function SettingsProjectGroupingRouteScreen() {
             />
           ))}
         </SettingsSection>
+        <ThreadGroupOrderSettings />
         <WorkingSectionSettings />
         <NewThreadSettingsSection />
       </ScrollView>
     </SettingsScreen>
+  );
+}
+
+function ThreadGroupOrderSettings() {
+  const gt = useGT();
+  const m = useMessages();
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const ready = AsyncResult.isSuccess(preferences) && !preferences.waiting;
+  const selected = AsyncResult.isSuccess(preferences)
+    ? (preferences.value.sidebarThreadGroupSortOrder ?? DEFAULT_THREAD_GROUP_SORT_ORDER)
+    : null;
+  return (
+    <SettingsSection title={gt`Thread group order`}>
+      {ThreadGroupSortOrder.literals.map((order, index) => (
+        <SettingsChoiceRow
+          key={order}
+          label={m(THREAD_GROUP_SORT_ORDER_LABELS[order])}
+          selected={selected === order}
+          separated={index > 0}
+          disabled={!ready}
+          onPress={() => void savePreferences({ sidebarThreadGroupSortOrder: order })}
+        />
+      ))}
+    </SettingsSection>
   );
 }

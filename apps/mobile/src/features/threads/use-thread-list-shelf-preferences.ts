@@ -1,10 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toggleThreadGroupCollapse } from "@t3tools/client-runtime/state/thread-groups";
+import {
+  toggleThreadGroupFolder,
+  type ThreadGroupArrangement,
+} from "@t3tools/client-runtime/state/thread-group-folders";
+import { DEFAULT_THREAD_GROUP_SORT_ORDER } from "@t3tools/contracts/settings";
 import type { ThreadListGroupHeading } from "@t3tools/client-runtime/state/thread-list";
 import { AsyncResult } from "effect/reactivity";
 import { useMemo } from "react";
 
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { useThreadGroupFolders } from "../../state/threadGroupFolders";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 export function useThreadListShelfPreferences() {
@@ -28,6 +34,15 @@ export function useThreadListShelfPreferences() {
   );
   const toggledGroups = loaded ? preferencesResult.value.threadListToggledGroups : null;
   const toggledGroupKeys = useMemo(() => new Set(toggledGroups ?? []), [toggledGroups]);
+
+  const folders = useThreadGroupFolders();
+  const groupSortOrder =
+    (loaded ? preferencesResult.value.sidebarThreadGroupSortOrder : undefined) ??
+    DEFAULT_THREAD_GROUP_SORT_ORDER;
+  const groupArrangement = useMemo(
+    (): ThreadGroupArrangement => ({ sort: groupSortOrder, folders }),
+    [groupSortOrder, folders],
+  );
 
   // Transforms read optimistic state so same-frame presses toggle twice.
   const toggleSnoozedShelf = () => {
@@ -78,8 +93,22 @@ export function useThreadListShelfPreferences() {
     });
   };
 
+  const toggleGroupFolder = (name: string) => {
+    if (!loaded) return;
+    void savePreferences({
+      transform: (current) => ({
+        threadListToggledGroups: toggleThreadGroupFolder(
+          current.threadListToggledGroups ?? [],
+          name,
+        ),
+      }),
+    });
+  };
+
   return {
     loaded,
+    groupArrangement,
+    toggleGroupFolder,
     settledShelfExpanded,
     snoozedShelfExpanded,
     workingShelfEnabled,

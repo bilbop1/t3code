@@ -584,6 +584,14 @@
       "types": "./src/threadGroupEditor.ts",
       "default": "./src/threadGroupEditor.ts"
     },
+    "./state/thread-group-folders": {
+      "types": "./src/state/threadGroupFolders.ts",
+      "default": "./src/state/threadGroupFolders.ts"
+    },
+    "./state/needs-you": {
+      "types": "./src/state/needsYou.ts",
+      "default": "./src/state/needsYou.ts"
+    },
     "./state/thread-groups": {
       "types": "./src/state/threadGroups.ts",
       "default": "./src/state/threadGroups.ts"

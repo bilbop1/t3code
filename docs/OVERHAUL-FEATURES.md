@@ -2,11 +2,12 @@
 
 This unofficial source fork is based on T3 Code. T3 Tools, Inc. does not sponsor, endorse or maintain it. The [MIT license](../LICENSE) covers the code. The [trademark policy](../TRADEMARK.md) applies separately. Replace upstream branding before distributing any build.
 
-| Pick a feature                       | Where to look                              | What changes                                                                             |
-| ------------------------------------ | ------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| **Needs You OLED liquid-glass dock** | Web and desktop sidebar, above the footer  | See decisions by project. Open a destination or snooze a card for two hours.             |
-| **ShuffleSnap Intent Atlas**         | Web and desktop sidebar → Intent Atlas     | Find a request by its wording, inspect the original message and jump back to the thread. |
-| **Mobile project filter icons**      | Android → Home or thread sidebar → Project | Recognize a workspace by the same icon used in the thread list.                          |
+| Pick a feature                       | Where to look                                                            | What changes                                                                                             |
+| ------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| **Needs You OLED liquid-glass dock** | Web and desktop sidebar, above the footer. Top of the mobile thread list | See decisions by project, play their videos in place, open a destination or snooze a card for two hours. |
+| **Thread group folders**             | Sidebar on web, desktop and mobile → a group's menu                      | File groups under folders and sort both by recent activity, name or hand.                                |
+| **ShuffleSnap Intent Atlas**         | Web and desktop sidebar → Intent Atlas                                   | Find a request by its wording, inspect the original message and jump back to the thread.                 |
+| **Mobile project filter icons**      | Android → Home or thread sidebar → Project                               | Recognize a workspace by the same icon used in the thread list.                                          |
 
 ## Start with a clean checkout
 
@@ -59,7 +60,7 @@ Stop on a conflict. Use `git cherry-pick --abort` to abandon the current pick wh
 Install dependencies with `vp i` in a compatible checkout. Run the matching Vitest line for each selection.
 
 ```sh
-vp test run apps/server/src/needs-you/ledger.test.ts apps/web/src/components/needs-you/model.test.ts --maxWorkers=1
+vp test run apps/server/src/needs-you/ledger.test.ts packages/client-runtime/src/state/needsYou.test.ts --maxWorkers=1
 vp test run apps/server/src/intent-atlas/query.test.ts apps/web/src/components/intent-atlas/model.test.ts --maxWorkers=1
 vp test run apps/mobile/src/features/home/home-list-filter-menu.test.ts apps/mobile/src/features/home/homeThreadList.test.ts --maxWorkers=1
 ```
@@ -102,7 +103,28 @@ A minimal `HUMAN-BLOCKERS.json` looks like this.
 
 Alternatively use a `HUMAN-BLOCKERS-FRONTIER.json` with `ready_frontier` and `queued_behind` arrays. Keep IDs stable and unique. Cards fall under **Money & Deadlines**, **Ready to Ship** or **Quick Unlocks**. Waiting cards have no action buttons. Expand **Snoozed** to restore a card early.
 
-The primary server reads the file and serves display fields to authenticated clients with both filesystem and orchestration read access. Use ordinary navigation links without credentials or side effects. HTTP and HTTPS open in a browser. Local file URLs reveal the path in the host file manager when permitted. No ledger writes, approvals or submissions happen here.
+### Videos on a card
+
+A card shows a video for each entry in `videos`, for a `video_url`, and for any action link that ends in a video type such as `.mp4`.
+
+```json
+{
+  "id": "cut",
+  "title": "Approve the final cut",
+  "videos": [
+    {
+      "title": "Final cut",
+      "url": "file:///F:/out/final%20cut.mp4",
+      "poster_url": "https://host.example/final.jpg",
+      "duration_seconds": 61
+    }
+  ]
+}
+```
+
+Only `url` is required. Use a `file:///` path for a file on the server's machine: the server signs a seekable address for each client, so it also plays on a phone. An `http` or `https` address must be reachable from the device that plays it. A `localhost` address plays only on the server's own machine.
+
+The server reads the file and serves display fields to authenticated clients with filesystem read access. Use ordinary navigation links without credentials or side effects. HTTP and HTTPS open in a browser. Local file URLs reveal the path in the host file manager when permitted. No ledger writes, approvals or submissions happen here.
 
 ## Explore your history
 

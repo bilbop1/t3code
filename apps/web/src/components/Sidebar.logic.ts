@@ -241,6 +241,16 @@ export type SidebarListItem =
       readonly section: SidebarSection;
       readonly group: string;
       readonly collapsed?: true;
+      /** Its folder is collapsed. */
+      readonly hidden?: true;
+    }
+  | {
+      /** A folder of thread groups. It stays in place, and nothing drops on it. */
+      readonly kind: "folder";
+      readonly key: string;
+      readonly section: "active";
+      readonly name: string;
+      readonly collapsed?: true;
     }
   | { readonly kind: "marker"; readonly marker: SidebarListMarker };
 
@@ -304,6 +314,7 @@ export function resolveSidebarDropTarget(
   const active = items[activeIndex];
   const over = items[overIndex];
   if (!active || !over || active.kind === "marker") return null;
+  if (active.kind === "folder" || over.kind === "folder") return null;
   let end = activeIndex + 1;
   if (active.kind === "group") while (inGroup(items[end], active.group)) end += 1;
   const block = items.slice(activeIndex, end);
@@ -312,7 +323,7 @@ export function resolveSidebarDropTarget(
   let at = down ? Math.max(activeIndex, overIndex - block.length + 1) : overIndex;
   const prior = rest[at - 1];
   if (active.kind === "group") {
-    const host = prior?.kind === "marker" ? undefined : prior?.group;
+    const host = prior?.kind === "marker" || prior?.kind === "folder" ? undefined : prior?.group;
     if (host !== undefined && inGroup(rest[at], host)) {
       if (down) while (inGroup(rest[at], host)) at += 1;
       else {
@@ -373,7 +384,7 @@ export function resolveSidebarDropTarget(
     .find((item, index, rest) =>
       item.kind === "marker"
         ? !item.marker.endsWith("-placeholder")
-        : item.kind === "thread" || inGroup(rest[index + 1], item.group),
+        : item.kind === "thread" || (item.kind === "group" && inGroup(rest[index + 1], item.group)),
     );
   // Active lists groups before ungrouped threads, so a row cannot land on the other side of that line.
   const crosses =
@@ -392,6 +403,7 @@ export function resolveSidebarDropTarget(
         ? lead(index + step, step)
         : null;
     }
+    if (item.kind === "folder") return lead(index + step, step);
     // In Active, a unit is bounded only by units of its own kind.
     if (section === "active" && loose(item) === (group !== null)) return lead(index + step, step);
     if (loose(item)) return item.key;

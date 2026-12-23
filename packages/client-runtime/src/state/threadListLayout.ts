@@ -11,6 +11,13 @@ import {
   pinnedThreadsByGroup,
   threadGroupPinTargets,
 } from "./threadGroups.ts";
+import {
+  arrangeThreadGroups,
+  NO_THREAD_GROUP_FOLDERS,
+  threadGroupFolderKey,
+  type ThreadGroupArrangement,
+  type ThreadGroupFolders,
+} from "./threadGroupFolders.ts";
 import type { EnvironmentId, ProjectId, ScopedProjectRef, ThreadGroup } from "@t3tools/contracts";
 import {
   sameThreadGroup,
@@ -24,7 +31,7 @@ import { mSource, msg, type M } from "gt-i18n";
 
 import { formatCompactRelativeElapsed, relativeTimeElapsedMs } from "../relativeTime.ts";
 import { resolveThreadProviderStack, type EnvironmentThreadShell } from "./models.ts";
-import { createInboxReturnTracker } from "./threadInbox.ts";
+import { createInboxReturnTracker, isThreadWorking } from "./threadInbox.ts";
 import { canMarkThreadUnread } from "./threadSelection.ts";
 import { threadLimitRecoveryOwnsSnooze } from "./threadExecution.ts";
 import { threadHandoffClosesComposer } from "./peerLinks.ts";
@@ -579,6 +586,8 @@ export interface ThreadListGroupHeading {
   readonly pullRequestCount: number;
   /** Every thread under a Snoozed heading wakes at this time. */
   readonly sharedWakeAt: string | null;
+  /** The folder the heading lists in. */
+  readonly folder: string | null;
   /** The machines of the threads under the heading, sorted. */
   readonly environmentIds: ReadonlyArray<EnvironmentId>;
   /** `<environment id>:<thread id>` of the threads under the heading, also while collapsed. */
@@ -680,10 +689,32 @@ export function resolveThreadGroupHeadingAction(input: {
   }
 }
 
-export interface ThreadListGroupHeadingPlacement {
+/** A folder of thread groups in Active. */
+export interface ThreadListGroupFolder {
+  readonly name: string;
+  readonly groupCount: number;
+  readonly threadCount: number;
+  readonly collapsed: boolean;
+  /** The folder holds the selected thread. */
+  readonly active: boolean;
+  /** Only while collapsed: the most urgent state among the folder's threads. */
+  readonly dot: ProjectFolderDot | null;
+}
+
+export type ThreadListGroupHeadingPlacement = {
   /** Lists before `items[index]`, or last in its section when no row of the section follows. */
   readonly index: number;
-  readonly heading: ThreadListGroupHeading;
+} & ({ readonly heading: ThreadListGroupHeading } | { readonly folder: ThreadListGroupFolder });
+
+export function groupFoldersEqual(a: ThreadListGroupFolder, b: ThreadListGroupFolder) {
+  return (
+    a.name === b.name &&
+    a.groupCount === b.groupCount &&
+    a.threadCount === b.threadCount &&
+    a.collapsed === b.collapsed &&
+    a.active === b.active &&
+    a.dot === b.dot
+  );
 }
 
 export function threadGroupHeadingsEqual(a: ThreadListGroupHeading, b: ThreadListGroupHeading) {
@@ -697,6 +728,7 @@ export function threadGroupHeadingsEqual(a: ThreadListGroupHeading, b: ThreadLis
     a.dot === b.dot &&
     a.pullRequestCount === b.pullRequestCount &&
     a.sharedWakeAt === b.sharedWakeAt &&
+    a.folder === b.folder &&
     a.environmentIds.join("\n") === b.environmentIds.join("\n") &&
     a.threadKeys.join("\n") === b.threadKeys.join("\n")
   );
@@ -716,8 +748,12 @@ export function layoutThreadGroupSection(input: {
   readonly startIndex: number;
   readonly toggledGroupKeys: ReadonlySet<string> | undefined;
   readonly selectedThreadKey: string | null;
+  /** Read for Active only. Each folder's groups must be next to each other. */
+  readonly groupFolders?: ThreadGroupFolders | undefined;
 }) {
   const { threads, section } = input;
+  const groupFolders =
+    section === "active" && input.groupFolders ? input.groupFolders : NO_THREAD_GROUP_FOLDERS;
   const groups = threadGroups(threads);
   const headings: ThreadListGroupHeadingPlacement[] = [];
   const ends = new Set<EnvironmentThreadShell>();
@@ -728,11 +764,51 @@ export function layoutThreadGroupSection(input: {
   const outlines = threadGroupRows(threads, input.groupIcons);
   const shown: EnvironmentThreadShell[] = [];
   const collapsedIds = new Set<string>();
+  const folderMembers = new Map<string, EnvironmentThreadShell[]>();
+  const folderGroupCounts = new Map<string, number>();
+  if (groupFolders.size > 0) {
+    for (const [id, members] of groups) {
+      const name = groupFolders.get(id);
+      if (name === undefined) continue;
+      folderMembers.set(name, [...(folderMembers.get(name) ?? []), ...members]);
+      folderGroupCounts.set(name, (folderGroupCounts.get(name) ?? 0) + 1);
+    }
+  }
+  const placedFolders = new Set<string>();
   for (const thread of threads) {
     const key = `${thread.environmentId}:${thread.id}`;
     const group = thread.group;
     if (!group) {
       shown.push(thread);
+      continue;
+    }
+    const folder = groupFolders.get(group.id) ?? null;
+    const folderCollapsed =
+      folder !== null && input.toggledGroupKeys?.has(threadGroupFolderKey(folder)) === true;
+    if (folder !== null && !placedFolders.has(folder)) {
+      placedFolders.add(folder);
+      const inFolder = folderMembers.get(folder)!;
+      headings.push({
+        index: input.startIndex + shown.length,
+        folder: {
+          name: folder,
+          groupCount: folderGroupCounts.get(folder)!,
+          threadCount: inFolder.length,
+          collapsed: folderCollapsed,
+          active: inFolder.some(
+            (member) => `${member.environmentId}:${member.id}` === input.selectedThreadKey,
+          ),
+          dot: folderCollapsed ? resolveProjectFolderDot(inFolder) : null,
+        },
+      });
+    }
+    if (folderCollapsed) {
+      // As under a collapsed group, the open thread keeps its row.
+      if (key === input.selectedThreadKey) {
+        shown.push(thread);
+        ends.add(thread);
+        activeIds.add(group.id);
+      }
       continue;
     }
     const members = groups.get(group.id);
@@ -764,6 +840,7 @@ export function layoutThreadGroupSection(input: {
             section === "snoozed" && members.every((member) => member.snoozedUntil === wake)
               ? wake
               : null,
+          folder,
           environmentIds: [...new Set(members.map((member) => member.environmentId))].sort(),
           threadKeys: members.map((member) => `${member.environmentId}:${member.id}`),
         },
@@ -813,6 +890,12 @@ export interface ThreadListGroupListItem {
   readonly key: string;
   readonly heading: ThreadListGroupHeading;
   readonly sharedWakeLabelText: string | undefined;
+}
+
+export interface ThreadListGroupFolderListItem {
+  readonly type: "list-group-folder";
+  readonly key: string;
+  readonly folder: ThreadListGroupFolder;
 }
 
 export interface ThreadListThreadRow {
@@ -884,6 +967,7 @@ export interface ThreadListProjectFolderMoreListItem {
 export type ThreadListRowItem<P extends ThreadListPendingTask = ThreadListPendingTask> =
   | ThreadListThreadRow
   | ThreadListGroupListItem
+  | ThreadListGroupFolderListItem
   | ThreadListPendingListItem<P>
   | ThreadListProjectFolderListItem
   | ThreadListProjectFolderMoreListItem
@@ -956,14 +1040,25 @@ export function withThreadGroupHeadings<Row>(
   headings: ReadonlyArray<ThreadListGroupHeadingPlacement>,
   sections: ReadonlyArray<ThreadListSection>,
   toItem: (heading: ThreadListGroupHeading) => ThreadListGroupListItem,
-): Array<Row | ThreadListGroupListItem> {
-  const listed = headings.filter((placement) => sections.includes(placement.heading.section));
+): Array<Row | ThreadListGroupListItem | ThreadListGroupFolderListItem> {
+  const listed = headings.filter((placement) =>
+    sections.includes("heading" in placement ? placement.heading.section : "active"),
+  );
   if (listed.length === 0) return rows.slice(start, end);
-  const out: Array<Row | ThreadListGroupListItem> = [];
+  const out: Array<Row | ThreadListGroupListItem | ThreadListGroupFolderListItem> = [];
   let next = 0;
   for (let index = start; index <= end; index += 1) {
     while (next < listed.length && listed[next]!.index <= index) {
-      out.push(toItem(listed[next]!.heading));
+      const placement = listed[next]!;
+      out.push(
+        "heading" in placement
+          ? toItem(placement.heading)
+          : {
+              type: "list-group-folder",
+              key: `list-group-folder:${placement.folder.name}`,
+              folder: placement.folder,
+            },
+      );
       next += 1;
     }
     if (index < end) out.push(rows[index]!);
@@ -1002,6 +1097,10 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
         previous.type === "list-group" &&
         previous.sharedWakeLabelText === item.sharedWakeLabelText &&
         threadGroupHeadingsEqual(previous.heading, item.heading)
+      );
+    case "list-group-folder":
+      return (
+        previous.type === "list-group-folder" && groupFoldersEqual(previous.folder, item.folder)
       );
     case "list-pending":
       return (
@@ -1116,7 +1215,11 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   const headings = input.groupHeadings ?? [];
   // A Snoozed heading that shows one wake time for its rows replaces their own labels.
   const sharedWakeGroups = new Set(
-    headings.flatMap(({ heading }) => (heading.sharedWakeAt !== null ? [heading.group.id] : [])),
+    headings.flatMap((placement) =>
+      "heading" in placement && placement.heading.sharedWakeAt !== null
+        ? [placement.heading.group.id]
+        : [],
+    ),
   );
   const timeLabel = createThreadListTimeLabelResolver(resolve);
   const threadItems = input.items.map((item): ThreadListRowItem<P> => {
@@ -1275,6 +1378,8 @@ export function buildThreadListItems(input: {
   readonly unloadedSettledCount?: number;
   /** Groups toggled away from how their section starts (see threadGroupCollapseKey). */
   readonly toggledGroupKeys?: ReadonlySet<string>;
+  /** How Active orders its groups, and the folders they list in. */
+  readonly groupArrangement?: ThreadGroupArrangement;
 }): ThreadListLayout {
   const now = input.now;
   const pending =
@@ -1305,6 +1410,7 @@ export function buildThreadListItems(input: {
     sortActiveBySend: projectFolders !== null,
     isWorking: input.isWorking,
     inboxReturnAt: input.inboxReturnAt,
+    groupArrangement: input.groupArrangement,
     sortSettled: sortSettledThreadsReusingLast,
   });
 
@@ -1368,13 +1474,23 @@ export function buildThreadListItems(input: {
   const orderedPinned = adjacentGroupMembers(
     applyPendingThreadOrder(partition.pinnedThreads, "pinned", pending),
   );
-  const orderedActive =
-    projectFolders !== null || workingShelfEnabled
-      ? partition.activeThreads
+  const pendingActive =
+    projectFolders !== null || workingShelfEnabled || pending === null
+      ? null
       : adjacentGroupMembers(
           applyPendingThreadOrder(partition.activeThreads, "active", pending),
           true,
         );
+  const orderedActive =
+    pendingActive === null
+      ? partition.activeThreads
+      : input.groupArrangement === undefined
+        ? pendingActive
+        : arrangeThreadGroups(
+            pendingActive,
+            input.groupArrangement,
+            input.isWorking ?? isThreadWorking,
+          );
   const selectedThreadKey = input.selectedThreadKey ?? null;
   const shelves = deriveThreadListShelves({
     workingThreads: partition.workingThreads,
@@ -1411,6 +1527,7 @@ export function buildThreadListItems(input: {
             startIndex: items.length,
             toggledGroupKeys: input.toggledGroupKeys,
             selectedThreadKey,
+            groupFolders: input.groupArrangement?.folders,
           });
     groupHeadings.push(...grouped.headings);
     for (const thread of grouped.threads) {

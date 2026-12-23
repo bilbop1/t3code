@@ -26,6 +26,7 @@ import {
   type ProviderInstanceId,
   PullRequestMergeMethod,
   type SidebarProjectGroupingMode,
+  ThreadGroupSortOrder,
 } from "@t3tools/contracts";
 import { ToolCallVisibility } from "@t3tools/contracts/settings";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
@@ -45,6 +46,7 @@ const encodeJson = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unkno
 
 export { PullRequestListControls, PullRequestSavedView };
 const isThreadSwipePreferences = Schema.is(ThreadSwipePreferences);
+const isThreadGroupSortOrder = Schema.is(ThreadGroupSortOrder);
 const isPullRequestSavedView = Schema.is(PullRequestSavedView);
 
 export const IssueSavedView = Schema.Struct({
@@ -194,6 +196,11 @@ export interface Preferences {
   /** When `threadRowLayout` was last set here or by an agent; only newer agent sets apply. */
   readonly threadRowLayoutSetAt?: string;
   readonly sidebarThreadGroupTint?: boolean;
+  /** Unset means by recent activity. */
+  readonly sidebarThreadGroupSortOrder?: ThreadGroupSortOrder;
+  /** When each snoozed Needs You card returns, by `<environment id>:<card id>`. */
+  readonly needsYouSnoozes?: Readonly<Record<string, number>>;
+  readonly needsYouExpanded?: boolean;
   readonly workingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
   /** Set once the Labs page's unstable-features warning is accepted. */
@@ -313,6 +320,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     threadRowLayoutSetAt?: string;
     sidebarThreadGroupTint?: boolean;
+    sidebarThreadGroupSortOrder?: ThreadGroupSortOrder;
+    needsYouSnoozes?: Readonly<Record<string, number>>;
+    needsYouExpanded?: boolean;
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
     labsWarningAccepted?: boolean;
@@ -521,6 +531,17 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.sidebarThreadGroupTint === "boolean") {
     preferences.sidebarThreadGroupTint = parsed.sidebarThreadGroupTint;
+  }
+  if (isThreadGroupSortOrder(parsed.sidebarThreadGroupSortOrder)) {
+    preferences.sidebarThreadGroupSortOrder = parsed.sidebarThreadGroupSortOrder;
+  }
+  if (typeof parsed.needsYouSnoozes === "object" && parsed.needsYouSnoozes !== null) {
+    preferences.needsYouSnoozes = Object.fromEntries(
+      Object.entries(parsed.needsYouSnoozes).filter(([, until]) => typeof until === "number"),
+    );
+  }
+  if (typeof parsed.needsYouExpanded === "boolean") {
+    preferences.needsYouExpanded = parsed.needsYouExpanded;
   }
   if (typeof parsed.workingShelfEnabled === "boolean") {
     preferences.workingShelfEnabled = parsed.workingShelfEnabled;

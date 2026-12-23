@@ -20,6 +20,9 @@ interface MediaVideoPlayerProps {
   readonly revision?: string | null | undefined;
   readonly preload?: "visible" | "metadata" | undefined;
   readonly autoPlay?: boolean | undefined;
+  readonly loop?: boolean | undefined;
+  readonly poster?: string | undefined;
+  readonly onDuration?: ((seconds: number) => void) | undefined;
   readonly onOpen?: (() => void) | undefined;
   readonly className?: string | undefined;
   readonly videoClassName?: string | undefined;
@@ -39,6 +42,9 @@ export function MediaVideoPlayer({
   revision = null,
   preload = "visible",
   autoPlay = false,
+  loop = false,
+  poster,
+  onDuration,
   onOpen,
   className,
   videoClassName,
@@ -174,6 +180,8 @@ export function MediaVideoPlayer({
           aria-hidden={onOpen ? true : undefined}
           autoPlay={onOpen ? false : autoPlay}
           controls={!onOpen}
+          loop={loop}
+          poster={poster}
           muted={onOpen ? true : undefined}
           playsInline
           preload={preload === "metadata" || preloaded ? "metadata" : "none"}
@@ -185,6 +193,11 @@ export function MediaVideoPlayer({
           style={style}
           onLoadedMetadata={(event) => {
             prepareVideoFirstFrame(event.currentTarget);
+            if (Number.isFinite(event.currentTarget.duration))
+              onDuration?.(event.currentTarget.duration);
+            // A browser can hold back the autoplay attribute, as in a tab opened in the background.
+            // A refusal leaves the controls, so the user can press play.
+            if (autoPlay && !onOpen) void event.currentTarget.play().catch(() => undefined);
             if (sourceRevision !== null) setPlaybackSource({ src, revision: sourceRevision });
           }}
           onPlay={() => {

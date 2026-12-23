@@ -1,3 +1,4 @@
+import { NeedsYouDock } from "./NeedsYouDock";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { threadGroupHeadingPermissions } from "@t3tools/client-runtime/state/thread-list";
 import { useGT, useMessages } from "gt-react-native";
@@ -87,6 +88,7 @@ import { showMoreOlderSettled } from "../../state/olderSettledShelf";
 import { useThreadRowLayout, useThreadSwipes } from "../threads/thread-row-layout";
 import {
   renderThreadListProjectFolderRow,
+  ThreadListGroupFolderHeader,
   ThreadListGroupHeader,
   ThreadListPendingRow,
   ThreadListRow,
@@ -486,6 +488,8 @@ export function HomeScreen(props: HomeScreenProps) {
     collapsedProjectFolderKeys,
     toggledGroupKeys,
     toggleThreadGroup,
+    groupArrangement,
+    toggleGroupFolder,
     toggleSettledShelf,
     toggleSnoozedShelf,
     toggleWorkingShelf,
@@ -559,6 +563,7 @@ export function HomeScreen(props: HomeScreenProps) {
     settledShelfExpanded,
     selectedThreadKey,
     toggledGroupKeys,
+    groupArrangement,
   });
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole
   // props object, which is new on every render of Home's parent.
@@ -707,6 +712,15 @@ export function HomeScreen(props: HomeScreenProps) {
           onSwipeableWillOpen={handleSwipeableWillOpen}
           simultaneousSwipeGesture={homeScrollGesture}
           activationKey={item.key}
+        />
+      );
+    }
+    if (item.type === "list-group-folder") {
+      return (
+        <ThreadListGroupFolderHeader
+          folder={item.folder}
+          onToggle={toggleGroupFolder}
+          pane={sidebarSurface ? "sidebar" : "screen"}
         />
       );
     }
@@ -1039,6 +1053,7 @@ export function HomeScreen(props: HomeScreenProps) {
           }
         />
       ) : null}
+      {hasSearchQuery ? null : <NeedsYouDock />}
     </>
   );
 

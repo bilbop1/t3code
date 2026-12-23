@@ -1,3 +1,20 @@
+import * as Schema from "effect/Schema";
+import { AsyncResult } from "effect/reactivity";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import {
+  renameThreadGroupFolderPatch,
+  THREAD_GROUP_SORT_ORDER_LABELS,
+  threadGroupFolderChoices,
+  threadGroupFolderPatch,
+} from "@t3tools/client-runtime/state/thread-group-folders";
+import { DEFAULT_THREAD_GROUP_SORT_ORDER, ThreadGroupSortOrder } from "@t3tools/contracts/settings";
+import type { ThreadListGroupFolder } from "@t3tools/client-runtime/state/thread-list";
+import {
+  readThreadGroupFolders,
+  updateThreadGroupFolders,
+  useCanEditThreadGroupFolders,
+  useThreadGroupFolders,
+} from "../../state/threadGroupFolders";
 import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -758,6 +775,161 @@ const GROUP_MENU_ACTION_IDS = {
   snooze: "group:snooze",
 } as const;
 
+const FOLDER_ACTION_PREFIX = "group-folder:";
+const SORT_ACTION_PREFIX = "group-sort:";
+const isThreadGroupSortOrder = Schema.is(ThreadGroupSortOrder);
+
+function useThreadGroupSortMenu() {
+  const gt = useGT();
+  const m = useMessages();
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const sortOrder = useAtomValue(
+    mobilePreferencesAtom,
+    (prefs) =>
+      (AsyncResult.isSuccess(prefs) ? prefs.value.sidebarThreadGroupSortOrder : undefined) ??
+      DEFAULT_THREAD_GROUP_SORT_ORDER,
+  );
+  const action: MenuAction = {
+    id: "group-sort",
+    title: gt`Sort groups by`,
+    image: "arrow.up.arrow.down",
+    subactions: ThreadGroupSortOrder.literals.map((order) => ({
+      id: SORT_ACTION_PREFIX + order,
+      title: m(THREAD_GROUP_SORT_ORDER_LABELS[order]),
+      state: order === sortOrder ? "on" : "off",
+    })),
+  };
+  return {
+    action,
+    /** Whether the menu event was one of the sort choices. */
+    run: (event: string) => {
+      const order = event.slice(SORT_ACTION_PREFIX.length);
+      if (!event.startsWith(SORT_ACTION_PREFIX) || !isThreadGroupSortOrder(order)) return false;
+      void savePreferences({ sidebarThreadGroupSortOrder: order });
+      return true;
+    },
+  };
+}
+
+/** A folder of thread groups: toggles its groups, and long press or ⋯ sorts, renames or removes it. */
+export const ThreadListGroupFolderHeader = memo(function ThreadListGroupFolderHeader(props: {
+  readonly folder: ThreadListGroupFolder;
+  readonly pane?: "screen" | "sidebar";
+  readonly onToggle: (name: string) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const navigation = useNavigation();
+  const { projectIconSize } = useThreadRowMetrics();
+  const canEdit = useCanEditThreadGroupFolders();
+  const sort = useThreadGroupSortMenu();
+  const { folder } = props;
+  const sidebarPane = props.pane === "sidebar";
+  const mutedText = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
+  const mutedTint = sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted";
+  const actions: MenuAction[] = [
+    sort.action,
+    {
+      id: "rename",
+      title: gt`Rename folder`,
+      image: "pencil",
+      attributes: { disabled: !canEdit },
+    },
+    {
+      id: "remove",
+      title: gt`Remove folder, keep groups`,
+      image: "folder.badge.minus",
+      attributes: { disabled: !canEdit },
+    },
+  ];
+  const onMenuAction = ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
+    if (sort.run(nativeEvent.event)) return;
+    if (nativeEvent.event === "rename")
+      navigation.navigate("ThreadGroupFolder", { kind: "rename", folder: folder.name });
+    if (nativeEvent.event === "remove")
+      void updateThreadGroupFolders(
+        renameThreadGroupFolderPatch(readThreadGroupFolders(), folder.name, null),
+        m,
+      );
+  };
+  const accessibilityLabel = [
+    folder.name,
+    gt`${plural({ count: folder.groupCount }, { one: part`${{ count: folder.groupCount }} group`, other: part`${{ count: folder.groupCount }} groups` })}`,
+    ...(folder.dot === "attention" ? [gt`Needs you`] : []),
+    ...(folder.dot === "working" ? [gt({ context: "thread status" })`Working`] : []),
+  ].join(", ");
+  return (
+    <View
+      className={cn(
+        "mt-2 flex-row items-center pr-1",
+        !sidebarPane && THREAD_LIST_GROUP_INSETS.headingClassName,
+      )}
+      style={{
+        marginLeft: THREAD_LIST_GROUP_INSETS.marginLeft,
+        ...(sidebarPane ? { paddingLeft: THREAD_LIST_SIDEBAR_ROW_STYLE.paddingHorizontal } : {}),
+      }}
+    >
+      <Menu
+        accessibilityLabel={accessibilityLabel}
+        actions={actions}
+        style={{ minWidth: 0, flex: 1 }}
+        onPressAction={onMenuAction}
+        shouldOpenOnLongPress
+      >
+        <Pressable
+          accessibilityLabel={accessibilityLabel}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: !folder.collapsed }}
+          className="min-h-[44px] flex-row items-center gap-2 pr-1 android:min-h-[48px]"
+          onPress={() => props.onToggle(folder.name)}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        >
+          <View style={{ width: projectIconSize, alignItems: "flex-start" }}>
+            <SymbolView name="folder" size={17} tintColorClassName={mutedTint} type="monochrome" />
+          </View>
+          <Text
+            className={cn(
+              "min-w-0 flex-1 text-base font-t3-bold",
+              sidebarPane ? "text-drawer-foreground" : "text-foreground",
+            )}
+            numberOfLines={1}
+          >
+            {folder.name}
+          </Text>
+          {folder.dot ? (
+            <View className={cn("h-1.5 w-1.5 rounded-full", FOLDER_DOT_CLASS_NAME[folder.dot])} />
+          ) : null}
+          <Text className={cn("min-w-3 text-center text-xs tabular-nums", mutedText)}>
+            {folder.groupCount}
+          </Text>
+          <SymbolView
+            name="chevron.down"
+            size={12}
+            tintColorClassName={mutedTint}
+            type="monochrome"
+            style={{ transform: [{ rotate: folder.collapsed ? "-90deg" : "0deg" }] }}
+          />
+        </Pressable>
+      </Menu>
+      <Menu
+        accessible
+        accessibilityLabel={gt`Folder actions for ${{ name: folder.name }}`}
+        accessibilityRole="button"
+        actions={actions}
+        onPressAction={onMenuAction}
+      >
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          className="size-[44px] items-center justify-center android:size-[48px]"
+        >
+          <SymbolView name="ellipsis" size={14} tintColorClassName={mutedTint} type="monochrome" />
+        </View>
+      </Menu>
+    </View>
+  );
+});
+
 /** The bulk thread actions a group heading's Pin, Settle, Snooze and Wake run. */
 export type ThreadGroupHeadingActions = Pick<
   BulkThreadListHandlers,
@@ -797,6 +969,10 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   const navigation = useNavigation();
   const { projectIconSize } = useThreadRowMetrics();
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
+  const folders = useThreadGroupFolders();
+  const canEditFolders = useCanEditThreadGroupFolders();
+  const groupFolder = folders.get(heading.group.id);
+  const sort = useThreadGroupSortMenu();
   const sidebarPane = props.pane === "sidebar";
   const mutedText = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
   const mutedTint = sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted";
@@ -857,6 +1033,25 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
             },
           ],
         },
+    ...(canEditFolders
+      ? [
+          {
+            id: "group-folder",
+            title: gt`Move to folder`,
+            image: "folder",
+            subactions: [
+              ...threadGroupFolderChoices(folders)
+                .filter((name) => name !== groupFolder)
+                .map((name) => ({ id: `${FOLDER_ACTION_PREFIX}${name}`, title: name })),
+              { id: "folder-new", title: gt`New folder…`, image: "folder.badge.plus" },
+              ...(groupFolder === undefined
+                ? []
+                : [{ id: "folder-remove", title: gt`Remove from folder` }]),
+            ],
+          } satisfies MenuAction,
+        ]
+      : []),
+    sort.action,
     {
       id: GROUP_MENU_ACTION_IDS.edit,
       title: gt`Edit group`,
@@ -874,6 +1069,19 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
     runThreadGroupHeadingAction(heading, choice, props.actions, m);
   const onMenuAction = ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
     const { event } = nativeEvent;
+    if (sort.run(event)) return;
+    if (event.startsWith(FOLDER_ACTION_PREFIX) || event === "folder-remove") {
+      const folder = event === "folder-remove" ? null : event.slice(FOLDER_ACTION_PREFIX.length);
+      void updateThreadGroupFolders(threadGroupFolderPatch([heading.group], folder), m);
+      return;
+    }
+    if (event === "folder-new") {
+      navigation.navigate("ThreadGroupFolder", {
+        kind: "create",
+        groupId: heading.group.id,
+      });
+      return;
+    }
     if (event === GROUP_MENU_ACTION_IDS.edit) navigation.navigate("ThreadGroupEdit", heading.group);
     if (event === GROUP_MENU_ACTION_IDS.ungroup) ungroupThreadGroup(heading.group, m);
     if (event === GROUP_MENU_ACTION_IDS.pin && props.canPin) run("pin");

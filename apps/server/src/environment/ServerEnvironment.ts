@@ -1,3 +1,4 @@
+import { needsYouLedgerPath } from "../needs-you/ledger.ts";
 import {
   EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -206,6 +207,7 @@ export const make = Effect.gen(function* () {
     { concurrency: "unbounded" },
   ).pipe(Effect.forkScoped);
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const needsYouLedger = yield* Effect.orElseSucceed(needsYouLedgerPath, () => "");
   const launcher = yield* resolveServiceLauncherMode();
   const serverSelfUpdate = resolveServerSelfUpdateCapability({
     desktopManaged: serverConfig.mode === "desktop",
@@ -230,7 +232,7 @@ export const make = Effect.gen(function* () {
       connectionProbe: true,
       attachmentUploads: true,
       accessTokenRenewal: true,
-      ...(process.env.T3_NEEDS_YOU_LEDGER?.trim() ? { needsYou: true } : {}),
+      ...(needsYouLedger ? { needsYou: true } : {}),
       sessionKeyPairing: true,
       questionAttachments: true,
       fileAttachments: { maxUploadBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES },
@@ -319,6 +321,7 @@ export const make = Effect.gen(function* () {
       peerLinks: true,
       threadHandoffBlocked: true,
       threadGroups: true,
+      threadGroupFolders: true,
       mcpModeLimitHeader: true,
       linkFence: true,
       linkThreadStream: true,

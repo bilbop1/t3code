@@ -55,6 +55,12 @@ On web and desktop, drag a thread in **Active** to change its position. When a t
 
 Enable **Settings → Labs → Thread groups** for each machine. The setting belongs to the machine, so web, desktop, and mobile all follow it. A group keeps threads with a shared goal together in the sidebar. Its threads can be in different projects and on different machines.
 
+#### Order and folders
+
+Groups with working threads list first, then groups by their latest activity. Pinned groups stay on top. Choose **Sort groups by** in a group's menu to order them by name or by hand instead. On web and desktop, you can drag groups only while the order is **Manual**. Each device keeps its own choice.
+
+To shorten a long list, open a group's menu and choose **Move to folder**. A folder sorts with the groups and can be collapsed, and it shows a status while collapsed. Folders sync to your other devices through your machines. Removing a folder keeps its groups.
+
 **Add to group** and **Move to group** hide a group once all its threads are settled. Reopen a thread to list the group again. Typing a listed group's name joins it. Typing a settled group's name creates a separate group.
 
 - **Add threads** (web/desktop): Open a thread's sidebar menu and choose **Add to group…**. When the menu has more organize actions, it is under **Organize**. In the dialog, pick a group, or type a name and click **Create group**. **Remove from group** takes a thread out.

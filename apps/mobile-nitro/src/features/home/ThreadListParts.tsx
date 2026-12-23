@@ -1,3 +1,19 @@
+import { useAtomValue } from "@effect/atom-react";
+import {
+  THREAD_GROUP_SORT_ORDER_LABELS,
+  threadGroupFolderChoices,
+} from "@t3tools/client-runtime/state/thread-group-folders";
+import { ThreadGroupSortOrder } from "@t3tools/contracts/settings";
+import * as Schema from "effect/Schema";
+import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
+import {
+  moveThreadGroupToFolder,
+  moveThreadGroupToNewFolder,
+  readCanEditThreadGroupFolders,
+  removeThreadGroupFolder,
+  renameThreadGroupFolder,
+  useThreadGroupFolders,
+} from "../../state/threadGroupFolders.ts";
 import type { HomeProjectScope } from "@t3tools/client-runtime/state/home-project-scopes";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import {
@@ -5,6 +21,7 @@ import {
   resolveThreadListSnoozeMenuSelection,
   resolveThreadListSnoozePresets,
   type ProjectFolderDot,
+  type ThreadListGroupFolder,
   type ThreadListGroupHeading,
 } from "@t3tools/client-runtime/state/thread-list";
 import { threadGroupPinnable } from "@t3tools/client-runtime/state/thread-groups";
@@ -121,6 +138,128 @@ const GROUP_PRESSABLE_LAYOUT = {
   paddingRight: 4,
 };
 
+const FOLDER_ACTION_PREFIX = "group-folder:";
+const SORT_ACTION_PREFIX = "group-sort:";
+const isThreadGroupSortOrder = Schema.is(ThreadGroupSortOrder);
+
+function useSortEntries(): ReadonlyArray<MenuEntry> {
+  const m = useMessages();
+  const sortOrder = useAtomValue(preferencesAtom, (prefs) => prefs.sidebarThreadGroupSortOrder);
+  return ThreadGroupSortOrder.literals.map((order) => ({
+    id: SORT_ACTION_PREFIX + order,
+    title: m(THREAD_GROUP_SORT_ORDER_LABELS[order]),
+    ...(order === sortOrder ? { systemImage: "checkmark" } : {}),
+  }));
+}
+
+function runSortEntry(id: string): boolean {
+  const order = id.slice(SORT_ACTION_PREFIX.length);
+  if (!id.startsWith(SORT_ACTION_PREFIX) || !isThreadGroupSortOrder(order)) return false;
+  void savePreferences({ sidebarThreadGroupSortOrder: order });
+  return true;
+}
+
+/** apps/mobile's ThreadListGroupFolderHeader: a folder of thread groups. */
+export function ThreadGroupFolderHeader(props: {
+  readonly folder: ThreadListGroupFolder;
+  readonly onToggle: () => void;
+  readonly sidebarPane?: boolean;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const { folder } = props;
+  const sidebarPane = props.sidebarPane === true;
+  const titleColor = sidebarPane ? theme.drawerForeground : theme.foreground;
+  const mutedColor = sidebarPane ? theme.drawerForegroundMuted : theme.muted;
+  const sortEntries = useSortEntries();
+  const canEdit = readCanEditThreadGroupFolders();
+  const editEntries: ReadonlyArray<MenuEntry> = [
+    {
+      id: "rename",
+      title: m(msg("Rename folder")),
+      systemImage: "pencil",
+      disabled: !canEdit,
+    },
+    { id: "remove", title: m(msg("Remove folder, keep groups")), disabled: !canEdit },
+  ];
+  const handleMenuAction = (id: string) => {
+    if (runSortEntry(id)) return;
+    if (id === "rename") void renameThreadGroupFolder(folder.name);
+    if (id === "remove") void removeThreadGroupFolder(folder.name);
+  };
+  return (
+    <View
+      layout={{
+        flexDirection: "row",
+        alignItems: "center",
+        marginTop: 8,
+        paddingLeft: 20,
+        paddingRight: sidebarPane ? 12 : 4,
+      }}
+    >
+      <ContextMenu
+        items={() => [
+          { id: "group-sort", title: m(msg("Sort groups by")), children: sortEntries },
+          ...editEntries,
+        ]}
+        onSelect={handleMenuAction}
+        layout={GROUP_TITLE_LAYOUT}
+      >
+        <Pressable onPress={props.onToggle} layout={GROUP_PRESSABLE_LAYOUT}>
+          <View layout={GROUP_CHEVRON_LAYOUT}>
+            <Icon name="folder" size={17} color={mutedColor} />
+          </View>
+          <Text
+            fontSize={16}
+            fontWeight="bold"
+            color={titleColor}
+            numberOfLines={1}
+            iosRenderer="core-text"
+            layout={GROUP_TITLE_LAYOUT}
+          >
+            {folder.name}
+          </Text>
+          {folder.dot !== null ? (
+            <View
+              layout={GROUP_DOT_LAYOUT}
+              style={{ background: FOLDER_DOT_COLOR[folder.dot](theme), cornerRadius: 3 }}
+            />
+          ) : null}
+          <Text
+            fontSize={12}
+            color={mutedColor}
+            textAlign="center"
+            numberOfLines={1}
+            iosRenderer="core-text"
+            layout={GROUP_COUNT_LAYOUT}
+          >
+            {String(folder.groupCount)}
+          </Text>
+          <Icon
+            name={folder.collapsed ? "chevron.right" : "chevron.down"}
+            size={12}
+            color={mutedColor}
+          />
+        </Pressable>
+      </ContextMenu>
+      <View layout={GROUP_OVERFLOW_LAYOUT}>
+        <Icon name="ellipsis" size={14} color={mutedColor} />
+        <MenuOverlay
+          items={editEntries.map((entry) => ({
+            id: entry.id,
+            title: entry.title,
+            group: "",
+            on: false,
+            ...(entry.disabled === undefined ? {} : { disabled: entry.disabled }),
+          }))}
+          onSelect={handleMenuAction}
+          accessibilityTitle={m(msg`Folder actions for ${{ name: folder.name }}`)}
+        />
+      </View>
+    </View>
+  );
+}
+
 /**
  * apps/mobile's ThreadListGroupHeader: toggles a group's rows, and long press or ⋯ pins, settles,
  * snoozes or edits it.
@@ -156,6 +295,8 @@ export function ThreadGroupHeader(props: {
   const pinned = heading.section === "pinned";
   const snoozeTitle = m(msg("Snooze group"));
   const customSnoozeTitle = m(msg({ context: "custom snooze time" })`Custom…`);
+  const folders = useThreadGroupFolders();
+  const folder = folders.get(heading.group.id);
   // Resolved when the long-press menu opens, so the presets' times are current there.
   const shownSnoozePresets = useRef<ReturnType<typeof resolveThreadListSnoozePresets>>([]);
   const leadingEntries: ReadonlyArray<MenuEntry> = [
@@ -199,7 +340,11 @@ export function ThreadGroupHeader(props: {
   };
   // The long-press menu lists the snooze presets in a submenu.
   const contextMenuItems = (): ReadonlyArray<MenuEntry> => {
-    if (snoozed) return [...leadingEntries, wakeEntry, ...editEntries];
+    const arrangeEntries = [
+      ...folderEntries(),
+      { id: "group-sort", title: m(msg("Sort groups by")), children: sortEntries },
+    ];
+    if (snoozed) return [...leadingEntries, wakeEntry, ...arrangeEntries, ...editEntries];
     const presets = resolveThreadListSnoozePresets(
       { secondary: "snooze", now: new Date().toISOString(), presets: props.snoozePresetSettings },
       m,
@@ -227,9 +372,29 @@ export function ThreadGroupHeader(props: {
           },
         ],
       },
+      ...arrangeEntries,
       ...editEntries,
     ];
   };
+  const sortEntries = useSortEntries();
+  const folderChoices = threadGroupFolderChoices(folders).filter((name) => name !== folder);
+  const folderEntries = (): ReadonlyArray<MenuEntry> =>
+    readCanEditThreadGroupFolders()
+      ? [
+          {
+            id: "group-folder",
+            title: m(msg("Move to folder")),
+            systemImage: "folder",
+            children: [
+              ...folderChoices.map((name) => ({ id: FOLDER_ACTION_PREFIX + name, title: name })),
+              { id: "folder-new", title: m(msg("New folder…")) },
+              ...(folder === undefined
+                ? []
+                : [{ id: "folder-remove", title: m(msg("Remove from folder")) }]),
+            ],
+          },
+        ]
+      : [];
   // The ⋯ menu has no submenus, so its Snooze group asks for a custom time, as the selection bar's More menu does.
   const overflowMenuItems: ReadonlyArray<MenuItem> = [
     ...leadingEntries,
@@ -252,6 +417,13 @@ export function ThreadGroupHeader(props: {
     ...(entry.destructive === undefined ? {} : { destructive: entry.destructive }),
   }));
   const handleMenuAction = (id: string) => {
+    if (runSortEntry(id)) return;
+    if (id.startsWith(FOLDER_ACTION_PREFIX)) {
+      void moveThreadGroupToFolder(heading.group, id.slice(FOLDER_ACTION_PREFIX.length));
+      return;
+    }
+    if (id === "folder-remove") return void moveThreadGroupToFolder(heading.group, null);
+    if (id === "folder-new") return void moveThreadGroupToNewFolder(heading.group);
     if (id === GROUP_MENU_ACTION_IDS.edit) navigation.push("ThreadGroupEdit", heading.group);
     if (id === GROUP_MENU_ACTION_IDS.ungroup) void ungroupThreadGroup(heading.group);
     if (id === GROUP_MENU_ACTION_IDS.pin && props.canPin) {

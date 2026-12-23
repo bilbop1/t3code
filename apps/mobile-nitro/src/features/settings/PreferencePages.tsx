@@ -1,3 +1,5 @@
+import { THREAD_GROUP_SORT_ORDER_LABELS } from "@t3tools/client-runtime/state/thread-group-folders";
+import { ThreadGroupSortOrder } from "@t3tools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
 import type { SidebarProjectGroupingMode } from "@t3tools/contracts";
@@ -130,6 +132,16 @@ export function GeneralScreen() {
             description={m(option.description)}
             selected={preferences.projectGroupingMode === option.mode}
             onPress={() => void savePreferences({ projectGroupingMode: option.mode })}
+          />
+        ))}
+      </GroupedSection>
+      <GroupedSection title={m(msg("Thread group order"))}>
+        {ThreadGroupSortOrder.literals.map((order) => (
+          <ChoiceRow
+            key={order}
+            title={m(THREAD_GROUP_SORT_ORDER_LABELS[order])}
+            selected={preferences.sidebarThreadGroupSortOrder === order}
+            onPress={() => void savePreferences({ sidebarThreadGroupSortOrder: order })}
           />
         ))}
       </GroupedSection>

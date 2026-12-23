@@ -555,6 +555,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
   {
+    id: "thread-group-order",
+    title: msg("Thread group order"),
+    to: "/settings/general",
+    searchTerms: [msg("sort thread groups folders recent activity name manual drag sidebar")],
+  },
+  {
     id: "working-shelf",
     title: msg("Working section"),
     to: "/settings/general",

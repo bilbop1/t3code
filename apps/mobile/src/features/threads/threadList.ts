@@ -23,7 +23,14 @@ import {
   threadSearchMatchKey,
 } from "@t3tools/client-runtime/state/thread-search";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
-import { createInboxReturnTracker } from "@t3tools/client-runtime/state/thread-inbox";
+import {
+  createInboxReturnTracker,
+  isThreadWorking,
+} from "@t3tools/client-runtime/state/thread-inbox";
+import {
+  arrangeThreadGroups,
+  type ThreadGroupArrangement,
+} from "@t3tools/client-runtime/state/thread-group-folders";
 import {
   buildProjectFolderSections,
   createMemoizedSettledThreadSorter,
@@ -33,8 +40,10 @@ import {
   layoutThreadGroupSection,
   layoutThreadListRowMenuActions,
   partitionThreadList,
+  groupFoldersEqual,
   threadGroupHeadingsEqual,
   withThreadGroupHeadings,
+  type ThreadListGroupFolderListItem,
   type ThreadListSection,
   type ThreadListGroupHeading,
   type ThreadListGroupHeadingPlacement,
@@ -412,6 +421,7 @@ export interface ThreadListSettledShelfListItem {
 export type ThreadListRowItem =
   | ThreadListThreadRow
   | ThreadListGroupListItem
+  | ThreadListGroupFolderListItem
   | ThreadListPendingListItem
   | ThreadListProjectFolderListItem
   | ThreadListProjectFolderMoreListItem
@@ -464,6 +474,10 @@ export function threadListRowsAreEqual(
         previous.type === "list-group" &&
         previous.sharedWakeLabelText === item.sharedWakeLabelText &&
         threadGroupHeadingsEqual(previous.heading, item.heading)
+      );
+    case "list-group-folder":
+      return (
+        previous.type === "list-group-folder" && groupFoldersEqual(previous.folder, item.folder)
       );
     case "list-pending":
       return (
@@ -530,7 +544,11 @@ export function buildThreadListRowItems(input: {
   const headings = input.groupHeadings ?? [];
   // A Snoozed heading that shows one wake time for its rows replaces their own labels.
   const sharedWakeGroups = new Set(
-    headings.flatMap(({ heading }) => (heading.sharedWakeAt !== null ? [heading.group.id] : [])),
+    headings.flatMap((placement) =>
+      "heading" in placement && placement.heading.sharedWakeAt !== null
+        ? [placement.heading.group.id]
+        : [],
+    ),
   );
   const threadItems = input.items.map((item): ThreadListRowItem => {
     const snoozeWakeLabelText =
@@ -688,6 +706,8 @@ export function buildThreadListItems(input: {
   readonly unloadedSettledCount?: number;
   /** Groups toggled away from how their section starts (see threadGroupCollapseKey). */
   readonly toggledGroupKeys?: ReadonlySet<string>;
+  /** How Active orders its groups, and the folders they list in. */
+  readonly groupArrangement?: ThreadGroupArrangement;
 }): ThreadListLayout {
   const now = input.now;
   const pending =
@@ -717,6 +737,7 @@ export function buildThreadListItems(input: {
     sortActiveBySend: projectFolders !== null,
     isWorking: input.isWorking,
     inboxReturnAt: input.inboxReturnAt,
+    groupArrangement: input.groupArrangement,
     sortSettled: sortSettledThreadsReusingLast,
   });
 
@@ -779,13 +800,23 @@ export function buildThreadListItems(input: {
   const orderedPinned = adjacentGroupMembers(
     applyPendingThreadOrder(partition.pinnedThreads, "pinned", pending),
   );
-  const orderedActive =
-    projectFolders !== null || workingShelfEnabled
-      ? partition.activeThreads
+  const pendingActive =
+    projectFolders !== null || workingShelfEnabled || pending === null
+      ? null
       : adjacentGroupMembers(
           applyPendingThreadOrder(partition.activeThreads, "active", pending),
           true,
         );
+  const orderedActive =
+    pendingActive === null
+      ? partition.activeThreads
+      : input.groupArrangement === undefined
+        ? pendingActive
+        : arrangeThreadGroups(
+            pendingActive,
+            input.groupArrangement,
+            input.isWorking ?? isThreadWorking,
+          );
   const selectedThreadKey = input.selectedThreadKey ?? null;
   const shelves = deriveThreadListShelves({
     workingThreads: partition.workingThreads,
@@ -822,6 +853,7 @@ export function buildThreadListItems(input: {
             startIndex: items.length,
             toggledGroupKeys: input.toggledGroupKeys,
             selectedThreadKey,
+            groupFolders: input.groupArrangement?.folders,
           });
     groupHeadings.push(...grouped.headings);
     for (const thread of grouped.threads) {

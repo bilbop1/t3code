@@ -1,3 +1,4 @@
+import { DEFAULT_THREAD_GROUP_SORT_ORDER, ThreadGroupSortOrder } from "@t3tools/contracts/settings";
 import {
   DEFAULT_THREAD_SWIPES,
   ThreadSwipePreferences,
@@ -236,6 +237,8 @@ const ThreadProjectRef = Schema.Struct({
 });
 export type ThreadProjectRef = typeof ThreadProjectRef.Type;
 
+const isThreadGroupSortOrder = Schema.is(ThreadGroupSortOrder);
+const isSnoozes = Schema.is(Schema.Record(Schema.String, Schema.Number));
 const NavigationTabSchema = Schema.Literals(NAVIGATION_TAB_ORDER);
 
 const ThreadRowLayoutSchema = Schema.Record(Schema.String, Schema.Array(Schema.String));
@@ -268,6 +271,10 @@ const Preferences = Schema.Struct({
   pullRequestSavedViews: Schema.Array(PullRequestSavedView),
   issueSavedViews: Schema.Array(IssueSavedView),
   sidebarThreadGroupTint: Schema.Boolean,
+  sidebarThreadGroupSortOrder: ThreadGroupSortOrder,
+  /** When each snoozed Needs You card returns, by `<environment id>:<card id>`. */
+  needsYouSnoozes: Schema.Record(Schema.String, Schema.Number),
+  needsYouExpanded: Schema.Boolean,
   workingShelfEnabled: Schema.Boolean,
   boringSidebarEnabled: Schema.Boolean,
   /** Set once the Labs page's unstable-features warning is accepted. */
@@ -338,6 +345,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   pullRequestSavedViews: [],
   issueSavedViews: [],
   sidebarThreadGroupTint: false,
+  sidebarThreadGroupSortOrder: DEFAULT_THREAD_GROUP_SORT_ORDER,
+  needsYouSnoozes: {},
+  needsYouExpanded: false,
   workingShelfEnabled: true,
   boringSidebarEnabled: false,
   labsWarningAccepted: false,
@@ -512,6 +522,13 @@ export function decodePreferences(raw: string | undefined): Preferences {
       record.sidebarThreadGroupTint,
       DEFAULT_PREFERENCES.sidebarThreadGroupTint,
     ),
+    sidebarThreadGroupSortOrder: isThreadGroupSortOrder(record.sidebarThreadGroupSortOrder)
+      ? record.sidebarThreadGroupSortOrder
+      : DEFAULT_PREFERENCES.sidebarThreadGroupSortOrder,
+    needsYouSnoozes: isSnoozes(record.needsYouSnoozes)
+      ? record.needsYouSnoozes
+      : DEFAULT_PREFERENCES.needsYouSnoozes,
+    needsYouExpanded: boolOr(record.needsYouExpanded, DEFAULT_PREFERENCES.needsYouExpanded),
     workingShelfEnabled: boolOr(
       record.workingShelfEnabled,
       DEFAULT_PREFERENCES.workingShelfEnabled,

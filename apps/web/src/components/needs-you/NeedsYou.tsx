@@ -1,154 +1,177 @@
-import { useEnvironmentScope } from "../../state/session";
+import {
+  dockFilePath,
+  dockProjectStyle,
+  dockVideoKey,
+  layoutDockCards,
+  snoozeUntil,
+} from "@t3tools/client-runtime/state/needs-you";
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationReadScope,
-  DockCards,
-  safeDockUrl,
+  type DockCards,
   type EnvironmentId,
+  safeDockUrl,
 } from "@t3tools/contracts";
-import * as Schema from "effect/Schema";
-import { Box, Layers, Folder, Orbit, Shapes, Clock3, ArrowUpRight } from "lucide-react";
-import { useState, useEffect } from "react";
+import { isLoopbackHost } from "@t3tools/shared/preview";
+import * as Option from "effect/Option";
+import { T, useGT } from "gt-react";
+import { ArrowUpRight, Box, Clock3, Folder, Layers, Orbit, Shapes } from "lucide-react";
+import { useState } from "react";
+
+import { useOpenInSystemBrowser } from "../../browser/useOpenInSystemBrowser";
+import { useNowAfterDeadlines } from "../../hooks/useDeadline";
 import { usePrimaryEnvironment } from "../../state/environments";
+import { useEnvironmentQueryData } from "../../state/query";
+import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope, usePreparedConnection } from "../../state/session";
 import { shellEnvironment } from "../../state/shell";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useOpenInSystemBrowser } from "../../browser/useOpenInSystemBrowser";
-import { resolvePrimaryEnvironmentHttpUrl } from "../../environments/primary/target";
-import { readDesktopPrimaryBearerToken } from "../../environments/primary/desktopAuth";
-import { projectStyle, isSnoozed, snoozeUntil } from "./model";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { NeedsYouVideo } from "./NeedsYouVideo";
 import "./dock.css";
 
-const decode = Schema.decodeUnknownSync(DockCards);
 const icons = [Box, Layers, Folder, Orbit, Shapes];
-const groups = ["Money & Deadlines", "Ready to Ship", "Quick Unlocks"] as const;
+const NO_CARDS: DockCards = [];
 
 export function NeedsYou() {
   const primary = usePrimaryEnvironment();
-  const files = useEnvironmentScope(primary?.environmentId ?? null, AuthFilesystemReadScope);
-  const read = useEnvironmentScope(primary?.environmentId ?? null, AuthOrchestrationReadScope);
-  return files && read && primary?.serverConfig?.environment.capabilities.needsYou ? (
-    <Dock key={primary.environmentId} environmentId={primary.environmentId} />
+  const environmentId = primary?.environmentId ?? null;
+  const files = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
+  const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  return environmentId !== null &&
+    files &&
+    read &&
+    primary?.serverConfig?.environment.capabilities.needsYou ? (
+    <Dock key={environmentId} environmentId={environmentId} />
   ) : null;
 }
 
+const snoozeKey = (environmentId: EnvironmentId, id: string) => `needs-you:${environmentId}:${id}`;
+
+function readSnooze(environmentId: EnvironmentId, id: string): number {
+  try {
+    return Number(localStorage.getItem(snoozeKey(environmentId, id)));
+  } catch {
+    return 0;
+  }
+}
+
 function Dock({ environmentId }: { environmentId: EnvironmentId }) {
-  const [cards, setCards] = useState<DockCards>([]);
-  const [now, setNow] = useState(Date.now);
+  const gt = useGT();
+  const cards =
+    useEnvironmentQueryData(serverEnvironment.needsYou({ environmentId, input: {} })) ?? NO_CARDS;
+  const connection = usePreparedConnection(environmentId);
+  const onHost =
+    Option.isSome(connection) && isLoopbackHost(new URL(connection.value.httpBaseUrl).hostname);
+  // Bumped after a snooze is written, so the stored times are read again.
+  const [, setSnoozeVersion] = useState(0);
+  const [openVideo, setOpenVideo] = useState<string | null>(null);
   const open = useOpenInSystemBrowser(environmentId);
   const reveal = useAtomCommand(shellEnvironment.openInEditor);
-  const key = (id: string) => "needs-you:" + environmentId + ":" + id;
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: number;
-    async function refresh() {
-      try {
-        const bearer = await readDesktopPrimaryBearerToken();
-        const result = await fetch(resolvePrimaryEnvironmentHttpUrl("/api/needs-you"), {
-          signal: controller.signal,
-          redirect: "error",
-          credentials: "same-origin",
-          headers: bearer ? { Authorization: "Bearer " + bearer } : {},
-        });
-        const next = result.ok ? decode(await result.json()) : [];
-        if (!controller.signal.aborted) setCards(next);
-      } catch {
-        if (!controller.signal.aborted) setCards([]);
-      }
-      if (!controller.signal.aborted) {
-        setNow(Date.now());
-        timer = window.setTimeout(refresh, 60000);
-      }
-    }
-    void refresh();
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, []);
-  if (!cards.length) return null;
-  const paused = (id: string) => {
-    try {
-      return isSnoozed(Number(localStorage.getItem(key(id))), now);
-    } catch {
-      return false;
-    }
-  };
+  const snoozes = new Map(cards.map((card) => [card.id, readSnooze(environmentId, card.id)]));
+  const now = useNowAfterDeadlines([...snoozes.values()]);
+  if (cards.length === 0) return null;
+  const { openCount, groups, waiting, snoozed } = layoutDockCards(
+    cards,
+    (id) => snoozes.get(id),
+    now,
+  );
   const pause = (id: string, value: boolean) => {
     try {
-      if (value) localStorage.setItem(key(id), String(snoozeUntil(Date.now())));
-      else localStorage.removeItem(key(id));
-      setNow(Date.now());
+      const key = snoozeKey(environmentId, id);
+      if (value) localStorage.setItem(key, String(snoozeUntil(Date.now())));
+      else localStorage.removeItem(key);
     } catch {
       return;
     }
+    setSnoozeVersion((version) => version + 1);
   };
-  const waiting = cards.filter((c) => c.waiting);
-  const hidden = cards.filter((c) => !c.waiting && paused(c.id));
-  function visit(raw: string) {
+  const visit = (raw: string) => {
     const url = safeDockUrl(raw);
     if (!url) return;
-    if (url.startsWith("file:")) {
-      const path = decodeURIComponent(new URL(url).pathname).replace(/^\/([A-Za-z]:\/)/, "$1");
+    const path = dockFilePath(url);
+    if (path !== null) {
       void reveal({ environmentId, input: { cwd: path, editor: "file-manager", reveal: true } });
     } else void open(url);
-  }
+  };
   return (
-    <section className="needs-you" aria-label="Needs You">
+    <section data-slot="needs-you" aria-label={gt`Needs You`}>
       <h2>
-        Needs You <span>{cards.length - hidden.length - waiting.length}</span>
+        <T>Needs You</T> <span>{openCount}</span>
       </h2>
-      {groups.map((group) => {
-        const items = cards.filter((c) => !c.waiting && !paused(c.id) && c.group === group);
-        if (!items.length) return null;
-        return (
-          <div key={group}>
-            <h3>{group}</h3>
-            {items.map((c) => {
-              const { icon, color } = projectStyle(c.project);
-              const Glyph = icons[icon] ?? Folder;
-              return (
-                <article
-                  key={c.id}
-                  style={{ borderColor: "color-mix(in oklch," + color + " 42%,transparent)" }}
-                >
-                  <header style={{ color }}>
-                    <Glyph size={15} />
-                    <span>{c.project}</span>
-                    <button
-                      title="Snooze for two hours"
-                      aria-label={"Snooze " + c.title + " for two hours"}
-                      onClick={() => pause(c.id, true)}
-                    >
-                      <Clock3 size={13} /> 2h
-                    </button>
-                  </header>
-                  <p>{c.title}</p>
-                  {c.actions.map((action, i) => (
-                    <button key={i} title={action.url} onClick={() => visit(action.url)}>
-                      {action.label}
-                      <ArrowUpRight size={12} />
-                    </button>
-                  ))}
-                </article>
-              );
-            })}
-          </div>
-        );
-      })}
+      {groups.map(({ group, items }) => (
+        <div key={group}>
+          <h3>{group}</h3>
+          {items.map((card) => {
+            const { icon, hue } = dockProjectStyle(card.project);
+            const color = `light-dark(oklch(46% .14 ${hue}), oklch(80% .14 ${hue}))`;
+            const Glyph = icons[icon] ?? Folder;
+            return (
+              <article
+                key={card.id}
+                style={{ borderColor: `color-mix(in oklch, ${color} 42%, transparent)` }}
+              >
+                <header style={{ color }}>
+                  <Glyph size={15} />
+                  <span>{card.project}</span>
+                  <SharedTooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        aria-label={gt`Snooze ${{ title: card.title }} for two hours`}
+                        onClick={() => pause(card.id, true)}
+                      />
+                    }
+                    label={gt`Snooze for two hours`}
+                  >
+                    <Clock3 size={13} /> 2h
+                  </SharedTooltipTrigger>
+                </header>
+                <p>{card.title}</p>
+                {card.videos?.map((video) => {
+                  const key = dockVideoKey(card.id, video);
+                  return (
+                    <NeedsYouVideo
+                      key={key}
+                      environmentId={environmentId}
+                      video={video}
+                      onHost={onHost}
+                      expanded={openVideo === key}
+                      onExpandedChange={(expanded) => setOpenVideo(expanded ? key : null)}
+                      onVisit={visit}
+                    />
+                  );
+                })}
+                {card.actions.map((action) => (
+                  <SharedTooltipTrigger
+                    key={`${action.label}
+${action.url}`}
+                    render={<button type="button" onClick={() => visit(action.url)} />}
+                    label={action.url}
+                  >
+                    {action.label}
+                    <ArrowUpRight size={12} />
+                  </SharedTooltipTrigger>
+                ))}
+              </article>
+            );
+          })}
+        </div>
+      ))}
       {waiting.length > 0 && (
         <details>
-          <summary>Waiting on prerequisites · {waiting.length}</summary>
-          {waiting.map((c) => (
-            <p key={c.id}>{c.title}</p>
+          <summary>{gt`Waiting on prerequisites · ${{ count: waiting.length }}`}</summary>
+          {waiting.map((card) => (
+            <p key={card.id}>{card.title}</p>
           ))}
         </details>
       )}
-      {hidden.length > 0 && (
+      {snoozed.length > 0 && (
         <details>
-          <summary>Snoozed · {hidden.length}</summary>
-          {hidden.map((c) => (
-            <button key={c.id} onClick={() => pause(c.id, false)}>
-              Restore {c.title}
+          <summary>{gt`Snoozed · ${{ count: snoozed.length }}`}</summary>
+          {snoozed.map((card) => (
+            <button key={card.id} onClick={() => pause(card.id, false)}>
+              {gt`Restore ${{ title: card.title }}`}
             </button>
           ))}
         </details>

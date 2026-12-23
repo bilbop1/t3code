@@ -1,3 +1,4 @@
+import { THREAD_GROUP_SORT_ORDER_LABELS } from "@t3tools/client-runtime/state/thread-group-folders";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
@@ -31,6 +32,7 @@ import {
   type ResponseStreamingMode,
   type QuitConfirmationMode,
   SidebarProjectSortOrder,
+  ThreadGroupSortOrder,
   ScreenReaderAnnouncements,
   ToolCallVisibility,
 } from "@t3tools/contracts/settings";
@@ -164,6 +166,7 @@ const SIDEBAR_PROJECT_SORT_ORDER_LABELS: Record<SidebarProjectSortOrder, string>
   manual: msg("Manual"),
 };
 const isSidebarProjectSortOrder = Schema.is(SidebarProjectSortOrder);
+const isThreadGroupSortOrder = Schema.is(ThreadGroupSortOrder);
 
 const TIMESTAMP_FORMAT_LABELS = {
   locale: msg("System default"),
@@ -543,6 +546,10 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sidebarProjectSortOrder !== DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder
       ? [gt`Project order`]
       : []),
+    ...(settings.sidebarThreadGroupSortOrder !==
+    DEFAULT_UNIFIED_SETTINGS.sidebarThreadGroupSortOrder
+      ? [gt`Thread group order`]
+      : []),
     ...(settings.sidebarWorkingShelfEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled
       ? [gt`Working section`]
       : []),
@@ -757,6 +764,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
+      sidebarThreadGroupSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarThreadGroupSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
@@ -1016,6 +1024,56 @@ export function GeneralSettingsPanel() {
                 {SidebarProjectSortOrder.literals.map((sortOrder) => (
                   <SelectItem hideIndicator key={sortOrder} value={sortOrder}>
                     {m(SIDEBAR_PROJECT_SORT_ORDER_LABELS[sortOrder])}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
+        <SettingsRow
+          {...setting("thread-group-order")}
+          description={
+            <T>
+              Order of thread groups and their folders in the sidebar. Pinned groups stay on top.
+              Manual lets you drag groups.
+            </T>
+          }
+          resetAction={
+            settings.sidebarThreadGroupSortOrder !==
+            DEFAULT_UNIFIED_SETTINGS.sidebarThreadGroupSortOrder ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset thread group order to default`}
+                onClick={() =>
+                  updateSettings({
+                    sidebarThreadGroupSortOrder:
+                      DEFAULT_UNIFIED_SETTINGS.sidebarThreadGroupSortOrder,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Select
+              value={settings.sidebarThreadGroupSortOrder}
+              onValueChange={(value) => {
+                if (isThreadGroupSortOrder(value)) {
+                  updateSettings({ sidebarThreadGroupSortOrder: value });
+                }
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                className="w-full sm:w-auto sm:min-w-44!"
+                aria-label={gt`Thread group order`}
+              >
+                <SelectValue>
+                  {m(THREAD_GROUP_SORT_ORDER_LABELS[settings.sidebarThreadGroupSortOrder])}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {ThreadGroupSortOrder.literals.map((sortOrder) => (
+                  <SelectItem hideIndicator key={sortOrder} value={sortOrder}>
+                    {m(THREAD_GROUP_SORT_ORDER_LABELS[sortOrder])}
                   </SelectItem>
                 ))}
               </SelectPopup>

@@ -1,4 +1,9 @@
-import { safeDockUrl, type DockCards } from "@t3tools/contracts";
+import { safeDockUrl, type DockCards, type DockVideo } from "@t3tools/contracts";
+import { mediaMimeType } from "@t3tools/shared/mediaPreview";
+import * as Config from "effect/Config";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Schema from "effect/Schema";
 
 type Row = Record<string, unknown>;
 const rows = (value: unknown): Row[] =>
@@ -8,6 +13,44 @@ const rows = (value: unknown): Row[] =>
       )
     : [];
 const text = (field: unknown) => (typeof field === "string" ? field.trim() : "");
+
+const fileName = (url: string) => {
+  const last = new URL(url).pathname.split("/").at(-1) ?? "";
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+};
+
+// `videos` and `video_url` name videos outright; a link counts when its address ends in a video type.
+function videosOf(row: Row, links: readonly Row[], cardTitle: string): DockVideo[] {
+  const videos = new Map<string, DockVideo>();
+  const add = (source: Row, title: string) => {
+    const url = safeDockUrl(text(source.url));
+    if (!url || videos.has(url)) return;
+    const posterUrl = safeDockUrl(text(source.poster_url));
+    const seconds = source.duration_seconds;
+    videos.set(url, {
+      title: title || fileName(url) || cardTitle,
+      url,
+      ...(posterUrl ? { posterUrl } : {}),
+      ...(typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0
+        ? { durationSeconds: seconds }
+        : {}),
+    });
+  };
+  for (const video of rows(row.videos)) add(video, text(video.title));
+  add(
+    { url: row.video_url, poster_url: row.poster_url, duration_seconds: row.duration_seconds },
+    text(row.video_title),
+  );
+  for (const link of links) {
+    const url = safeDockUrl(text(link.url));
+    if (url && mediaMimeType(url)?.startsWith("video/")) add(link, fileName(url));
+  }
+  return [...videos.values()];
+}
 
 function group(row: Row): DockCards[number]["group"] {
   const topic = [row.category, row.bucket, row.title].join(" ");
@@ -49,6 +92,7 @@ export function readCards(source: unknown): DockCards {
           const url = safeDockUrl(text(link.url));
           return url ? [{ label: text(link.label) || "Open", url }] : [];
         });
+    const videos = waiting ? [] : videosOf(row, links, title);
     cards.push({
       id,
       title,
@@ -56,6 +100,7 @@ export function readCards(source: unknown): DockCards {
       project: text(row.project) || text(row.target) || text(row.bucket) || "Workspace",
       group: group(row),
       actions,
+      ...(videos.length > 0 ? { videos } : {}),
     });
   }
   if (Array.isArray(ledger.ready_frontier)) {
@@ -74,3 +119,23 @@ export function readCards(source: unknown): DockCards {
   }
   return cards;
 }
+
+/** The trusted ledger file whose cards the clients show. Empty turns the dock off. */
+export const needsYouLedgerPath = Config.String("T3_NEEDS_YOU_LEDGER").pipe(
+  Config.withDefault(""),
+  Config.map((path) => path.trim()),
+);
+
+const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+
+/** The ledger's cards. A missing or broken file lists none. */
+export const readNeedsYouCards = Effect.fn("NeedsYou.readCards")(function* () {
+  const path = yield* Effect.orElseSucceed(needsYouLedgerPath, () => "");
+  if (!path) return [];
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem.readFileString(path).pipe(
+    Effect.flatMap(decodeJson),
+    Effect.map(readCards),
+    Effect.orElseSucceed((): DockCards => []),
+  );
+});

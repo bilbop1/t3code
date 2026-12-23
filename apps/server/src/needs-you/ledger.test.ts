@@ -31,6 +31,41 @@ describe("local ledger", () => {
     expect(cards[0]).not.toHaveProperty("details");
     expect(cards[1]?.actions).toEqual([]);
   });
+  it("lists named videos and video links once, and withholds them while a card waits", () => {
+    const row = {
+      id: "cut",
+      title: "Review the cut",
+      videos: [
+        {
+          title: "Final cut",
+          url: "https://host.example/final.mp4?t=1",
+          poster_url: "https://host.example/final.jpg",
+          duration_seconds: 61.5,
+        },
+        { title: "Bad", url: "javascript:alert(1)" },
+      ],
+      actions: [
+        { label: "Edit", url: "https://host.example/edit" },
+        { label: "Watch", url: "file:///F:/out/short%20cut.webm" },
+        { label: "Watch again", url: "https://host.example/final.mp4?t=1" },
+      ],
+    };
+    const [ready, waiting] = readCards({
+      ready_frontier: [row],
+      queued_behind: [{ ...row, id: "next" }],
+    });
+    expect(ready?.videos).toEqual([
+      {
+        title: "Final cut",
+        url: "https://host.example/final.mp4?t=1",
+        posterUrl: "https://host.example/final.jpg",
+        durationSeconds: 61.5,
+      },
+      { title: "short cut.webm", url: "file:///F:/out/short%20cut.webm" },
+    ]);
+    expect(ready?.actions).toHaveLength(3);
+    expect(waiting).not.toHaveProperty("videos");
+  });
   it.each([
     null,
     {},

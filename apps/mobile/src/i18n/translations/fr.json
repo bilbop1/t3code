@@ -116,6 +116,7 @@
   "a2a632e48a4cb54c": "Ce projet n’est pas encore chargé.",
   "8ad88d03b55218b9": "Aucun modèle n’est disponible dans cet environnement.",
   "adfbaeb670de7c00": "Les brouillons sont conservés dans cette session, mais n’ont pas pu être enregistrés sur cet appareil.",
+  "fbe639e18496627c": "Could not update the folder",
   "fc1c573f44c6329b": "Le fil n’a pas pu être démarré.",
   "09c44e6aaef78c23": "Impossible d’extraire la pull request.",
   "370aa14a5261f671": "Le worktree de la PR contient des modifications locales et n’a pas pu être mis à jour vers la tête de la PR. Résolvez-les avant de réessayer.",
@@ -587,6 +588,7 @@
     ]
   ],
   "ab72d114d0d156a9": "Enregistrer",
+  "50feb45961cf155f": "Rename folder",
   "23597fffacbcda41": "Impossible d’enregistrer la vue",
   "d56ee365797fccd0": "Vues",
   "615a9ee126070fb6": "Enregistrer la vue actuelle…",
@@ -660,6 +662,10 @@
   "55ea72d3bd6f2b84": ["Forcer l’arrêt tue les processus de ", ["name"], " et met fin à son tour."],
   "59e5d2811cc6d5c8": "Forcer l’arrêt",
   "88f29e56d5447e8d": "Arrêt...",
+  "28aefc54d466ddfb": [["title"], " plays on your computer only"],
+  "385273b4f0f6e0ff": "Needs You",
+  "afbac28bf1191db0": ["Waiting on prerequisites · ", ["count"]],
+  "fb451f7b6ea0f82a": ["Restore ", ["title"]],
   "40bad16ca15b4cb8": "Supprimer la tâche en attente ?",
   "e79a1499ca2576eb": [
     "« ",
@@ -698,6 +704,9 @@
   ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "En cours",
+  "3e8c3104d09379d8": "Remove folder, keep groups",
+  "fc8a443de48f7468": "Sort groups by",
+  "18876f5848576ba7": ["Folder actions for ", ["name"]],
   "7a5fe3b80532692e": "Mettre le groupe en veille",
   "9d9449dceadb1b2c": [
     [
@@ -2574,6 +2583,7 @@
   "2d305326dda2e5da": "Par défaut du système",
   "dc07aa37cbf0c321": "Regroupement des projets",
   "8350874538c8d96b": "Utilisé par Paramètres → Projets.",
+  "b388aa9f1229034f": "Thread group order",
   "6274c9c302ffafc6": "Barre latérale",
   "b7b0662e634f2b0f": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "557a6e22489fb58d": "Section En cours",
@@ -3507,6 +3517,8 @@
   "423bf0fb5c489b8d": "Confirmer",
   "52b7ac343f4aa5c7": "Impossible de fermer le terminal",
   "69b4919df47f81df": "Vérifiez la connexion et réessayez.",
+  "b746ff89419e03ef": "New folder",
+  "d5c8fa1b5d3127db": "Folder name",
   "97196ff1a8153a06": "Joindre la sortie visible",
   "133051b985374ef8": ["A- ", ["size"], " pt"],
   "b0eddf61344bdb0f": ["A+ ", ["size"], " pt"],
@@ -8289,6 +8301,8 @@
   "dd07bcf545851ad4": "Impossible d’envoyer les commentaires à OpenAI",
   "b194c0c461e28712": ["Commentaires envoyés à OpenAI.\n\nID du fil : `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Impossible d’envoyer les commentaires à OpenAI.\n\n", ["errorMessage"]],
+  "05fac5d02583f029": "Recent activity",
+  "a0d235e2e38f9a13": "Manual",
   "99176868269d7231": "Plus",
   "945d51eefb352167": "Un invité a envoyé un message à ce fil. Consultez-le avant de reporter le fil.",
   "9d8419ae066f8832": "Réordonner",
@@ -11701,6 +11715,9 @@
     }
   ],
   "da26d922c7e1895b": ["Forcer l’arrêt de ", ["name"]],
+  "fa3d306522ef2b8e": "Open full size",
+  "8f3d74e503cf8bac": ["Snooze ", ["title"], " for two hours"],
+  "ce976516f16045c7": ["Needs You, ", ["count"]],
   "c4664e872a13bbbb": "Filtrer les fils par environnement",
   "52df2c66071357de": "Filtrer les fils par projet",
   "e0b74d6b4e32d3af": "Réinitialiser les filtres de fils",
@@ -13854,6 +13871,9 @@
   "ccc1e5c173b087a2": "Barre latérale classique (regrouper par projet)",
   "016a8894ec3445da": "Dissocier les fils",
   "dabce79473702a2b": "Réactiver le groupe",
+  "2fee5f234c9e2750": "Move to folder",
+  "eaae62c59e280f49": "New folder…",
+  "224dd9c6e37cf825": "Remove from folder",
   "eb14d290369ac632": "Mettre le groupe en veille…",
   "4c8a1ee83d5e3939": "Impossible de mettre le groupe en veille",
   "0d3c18666db35887": ["Actions du groupe ", ["name"]],
@@ -13903,6 +13923,17 @@
   "0b27c2ea7684e0ce": [["project"], ", en échec"],
   "14f5d6a341385b4b": [["project"], ", terminé"],
   "330909a8f9f827e3": [["project"], ", en cours"],
+  "7c8917d2c83215d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " group"],
+        "other": [["count"], " groups"]
+      }
+    ]
+  ],
+  "4b4347a583a51a97": "Needs you",
   "ef49c6f22f633457": "Épinglés",
   "aeb972e11dbabcdc": "Autres environnements",
   "58781dc210c29b9b": "Épingler",

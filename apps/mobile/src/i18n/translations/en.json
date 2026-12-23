@@ -108,6 +108,7 @@
   "a2a632e48a4cb54c": "This project is not loaded yet.",
   "8ad88d03b55218b9": "No model is available on this environment.",
   "adfbaeb670de7c00": "Drafts are kept in this session, but could not be saved on this device.",
+  "fbe639e18496627c": "Could not update the folder",
   "fc1c573f44c6329b": "The thread could not be started.",
   "09c44e6aaef78c23": "The pull request could not be checked out.",
   "370aa14a5261f671": "The PR worktree has local changes and could not update to the PR head. Resolve them before trying again.",
@@ -572,6 +573,7 @@
     ]
   ],
   "ab72d114d0d156a9": "Save",
+  "50feb45961cf155f": "Rename folder",
   "23597fffacbcda41": "Could not save view",
   "d56ee365797fccd0": "Views",
   "615a9ee126070fb6": "Save current view…",
@@ -644,6 +646,10 @@
   "55ea72d3bd6f2b84": ["Force stop kills ", ["name"], "'s processes and ends its turn."],
   "59e5d2811cc6d5c8": "Force stop",
   "88f29e56d5447e8d": "Stopping...",
+  "28aefc54d466ddfb": [["title"], " plays on your computer only"],
+  "385273b4f0f6e0ff": "Needs You",
+  "afbac28bf1191db0": ["Waiting on prerequisites · ", ["count"]],
+  "fb451f7b6ea0f82a": ["Restore ", ["title"]],
   "40bad16ca15b4cb8": "Delete pending task?",
   "e79a1499ca2576eb": [
     "“",
@@ -682,6 +688,9 @@
   ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "Working",
+  "3e8c3104d09379d8": "Remove folder, keep groups",
+  "fc8a443de48f7468": "Sort groups by",
+  "18876f5848576ba7": ["Folder actions for ", ["name"]],
   "7a5fe3b80532692e": "Snooze group",
   "9d9449dceadb1b2c": [
     [
@@ -2522,6 +2531,7 @@
   "2d305326dda2e5da": "System default",
   "dc07aa37cbf0c321": "Project grouping",
   "8350874538c8d96b": "Used by Settings → Projects.",
+  "b388aa9f1229034f": "Thread group order",
   "6274c9c302ffafc6": "Sidebar",
   "b7b0662e634f2b0f": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "557a6e22489fb58d": "Working section",
@@ -3429,6 +3439,8 @@
   "423bf0fb5c489b8d": "Confirm",
   "52b7ac343f4aa5c7": "Couldn't close terminal",
   "69b4919df47f81df": "Check the connection and try again.",
+  "b746ff89419e03ef": "New folder",
+  "d5c8fa1b5d3127db": "Folder name",
   "97196ff1a8153a06": "Attach visible output",
   "133051b985374ef8": ["A- ", ["size"], " pt"],
   "b0eddf61344bdb0f": ["A+ ", ["size"], " pt"],
@@ -8091,6 +8103,8 @@
   "dd07bcf545851ad4": "Could not send feedback to OpenAI",
   "b194c0c461e28712": ["Feedback sent to OpenAI.\n\nThread ID: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Could not send feedback to OpenAI.\n\n", ["errorMessage"]],
+  "05fac5d02583f029": "Recent activity",
+  "a0d235e2e38f9a13": "Manual",
   "99176868269d7231": "More",
   "945d51eefb352167": "A guest sent this thread a message. Review it before snoozing the thread.",
   "9d8419ae066f8832": "Reorder",
@@ -11444,6 +11458,9 @@
     }
   ],
   "da26d922c7e1895b": ["Force stop ", ["name"]],
+  "fa3d306522ef2b8e": "Open full size",
+  "8f3d74e503cf8bac": ["Snooze ", ["title"], " for two hours"],
+  "ce976516f16045c7": ["Needs You, ", ["count"]],
   "c4664e872a13bbbb": "Filter threads by environment",
   "52df2c66071357de": "Filter threads by project",
   "e0b74d6b4e32d3af": "Reset thread filters",
@@ -13578,6 +13595,9 @@
   "ccc1e5c173b087a2": "Boring sidebar (group by project)",
   "016a8894ec3445da": "Ungroup threads",
   "dabce79473702a2b": "Wake group",
+  "2fee5f234c9e2750": "Move to folder",
+  "eaae62c59e280f49": "New folder…",
+  "224dd9c6e37cf825": "Remove from folder",
   "eb14d290369ac632": "Snooze group…",
   "4c8a1ee83d5e3939": "Could not snooze group",
   "0d3c18666db35887": ["Group actions for ", ["name"]],
@@ -13627,6 +13647,17 @@
   "0b27c2ea7684e0ce": [["project"], ", failed"],
   "14f5d6a341385b4b": [["project"], ", done"],
   "330909a8f9f827e3": [["project"], ", working"],
+  "7c8917d2c83215d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " group"],
+        "other": [["count"], " groups"]
+      }
+    ]
+  ],
+  "4b4347a583a51a97": "Needs you",
   "ef49c6f22f633457": "Pinned",
   "aeb972e11dbabcdc": "Other environments",
   "58781dc210c29b9b": "Pin",

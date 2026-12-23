@@ -13,6 +13,10 @@ import {
   resolveOlderSettledScopes,
   type ThreadListProjectFolders,
 } from "@t3tools/client-runtime/state/thread-list";
+import {
+  limitMovesToGroups,
+  type ThreadGroupArrangement,
+} from "@t3tools/client-runtime/state/thread-group-folders";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { useLocale, useMessages } from "gt-react-native";
@@ -185,6 +189,7 @@ export function useThreadList(input: {
   readonly pendingOrder: LayoutInput["pendingOrder"];
   readonly shelfPreferencesLoaded: boolean;
   readonly toggledGroupKeys?: ReadonlySet<string>;
+  readonly groupArrangement: ThreadGroupArrangement;
   readonly workingShelfEnabled: boolean;
   readonly workingShelfExpanded: boolean;
   readonly projectFolders?: ThreadListProjectFolders | null;
@@ -241,6 +246,7 @@ export function useThreadList(input: {
       ? ""
       : reorderableSectionMask(orderedReorderSections.active, input.activeReorderEnvironmentIds);
   // Compute move availability per section; per-row planning is quadratic.
+  const groupsSortThemselves = input.groupArrangement.sort !== "manual";
   const moveAvailability = useMemo(() => {
     const sectionAvailability = (
       section: "pinned" | "active",
@@ -260,7 +266,14 @@ export function useThreadList(input: {
       ...sectionAvailability("pinned", orderedReorderSections.pinned, pinnedReorderMask),
       ...(activeReorderDisabled
         ? []
-        : sectionAvailability("active", orderedReorderSections.active, activeReorderMask)),
+        : groupsSortThemselves
+          ? limitMovesToGroups(
+              orderedReorderSections.active,
+              new Map(
+                sectionAvailability("active", orderedReorderSections.active, activeReorderMask),
+              ),
+            )
+          : sectionAvailability("active", orderedReorderSections.active, activeReorderMask)),
     ]);
   }, [
     threads,
@@ -269,6 +282,7 @@ export function useThreadList(input: {
     pinnedReorderMask,
     activeReorderMask,
     activeReorderDisabled,
+    groupsSortThemselves,
   ]);
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const scopes = useMemo(
@@ -316,6 +330,7 @@ export function useThreadList(input: {
         settledShelfExpanded: input.settledShelfExpanded,
         selectedThreadKey: input.selectedThreadKey,
         toggledGroupKeys: input.toggledGroupKeys,
+        groupArrangement: input.groupArrangement,
         isListedSettled: isListed,
         unloadedSettledCount: unloadedCount(
           threads.filter(
@@ -350,6 +365,7 @@ export function useThreadList(input: {
       input.settledShelfExpanded,
       input.selectedThreadKey,
       input.toggledGroupKeys,
+      input.groupArrangement,
       isListed,
       unloadedCount,
       scopes,

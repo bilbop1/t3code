@@ -197,11 +197,12 @@ export function createSidebarSortingStrategy(input: {
   function project({ rects, activeIndex, overIndex }: Layout) {
     const active = items[activeIndex];
     const over = items[overIndex] ?? active;
-    if (!active || active.kind === "marker" || !over || !rects[0]) return [];
+    if (!active || active.kind === "marker" || active.kind === "folder") return [];
+    if (!over || !rects[0]) return [];
     const target = resolveSidebarDropTarget(items, active.key, sidebarListItemId(over));
     if (!target) return [];
     // A heading drags its members with it.
-    const block: Row[] = [active];
+    const block: Exclude<Row, { kind: "folder" }>[] = [active];
     if (active.kind === "group") {
       for (const item of items.slice(activeIndex + 1)) {
         if (item.kind !== "thread" || item.group !== active.group) break;
@@ -226,7 +227,7 @@ export function createSidebarSortingStrategy(input: {
         }
         continue;
       }
-      if (item.kind === "thread" && item.hidden) continue;
+      if (item.kind !== "folder" && item.hidden) continue;
       // Rows under a group heading have their own height.
       if (item.kind === "thread" && item.group === undefined) {
         if (item.section === "pinned" || item.section === "active" || item.section === "working")
@@ -247,7 +248,8 @@ export function createSidebarSortingStrategy(input: {
             other.group === item.group &&
             other.section === item.section,
         );
-      if (!block.includes(item) && !emptied) groups[item.section].push(item);
+      if (item.kind === "folder" || (!block.includes(item) && !emptied))
+        groups[item.section].push(item);
     }
     const scale =
       slimHeight !== undefined ? slimHeight / 36 : (headerScale ?? (cardHeight ?? 82) / 82);

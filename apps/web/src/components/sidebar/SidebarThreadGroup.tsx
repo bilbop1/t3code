@@ -15,6 +15,13 @@ import {
   resolveThreadListRowStatus,
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
+import {
+  threadGroupFolderChoices,
+  threadGroupFolderKey,
+  threadGroupFolderPatch,
+  toggleThreadGroupFolder,
+  type ThreadGroupFolders,
+} from "@t3tools/client-runtime/state/thread-group-folders";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -34,6 +41,9 @@ import {
   ChevronDownIcon,
   CircleCheckIcon,
   EllipsisIcon,
+  FolderIcon,
+  FolderMinusIcon,
+  FolderPlusIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
@@ -59,6 +69,13 @@ import {
   TopStatusIcon,
   resolveThreadStatusPresentation,
 } from "./SidebarThreadRow";
+import {
+  readCanEditThreadGroupFolders,
+  useThreadGroupFolders,
+  useUpdateThreadGroupFolders,
+} from "../../state/threadGroupFolders";
+import { openThreadGroupFolderDialog } from "../ThreadGroupFolderDialog";
+import { type SidebarGroupFolder, ThreadGroupSortSubmenu } from "./SidebarThreadGroupFolder";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -85,6 +102,8 @@ interface Outline {
   readonly active: boolean;
   readonly collapsed: boolean;
   readonly sharedWakeAt: string | null;
+  /** The folder the group lists in, in Active. */
+  readonly folder: string | null;
 }
 
 // Lower is more urgent. A status left out, like offline, leaves the heading its count.
@@ -101,7 +120,7 @@ const HEADING_STATUS_RANK: Partial<Record<ThreadListStatus, number>> = {
 const UNREAD_DONE_RANK = 6;
 
 /** The status of the member whose row status is most urgent, or null when none has one. */
-function resolveHeadingStatus(
+export function resolveHeadingStatus(
   members: readonly Thread[],
   localLastVisitedAtById: Readonly<Record<string, string>>,
 ) {
@@ -147,6 +166,7 @@ function sidebarOutlines(
   activeKey: string | null,
   settledThreads: readonly Thread[],
   loadedThreads: readonly Thread[],
+  folders: ThreadGroupFolders,
 ) {
   const result = new Map<string, Outline>();
   const settledGroups = threadGroups(settledThreads);
@@ -175,6 +195,7 @@ function sidebarOutlines(
           section === "snoozed" && members.every((t) => t.snoozedUntil === members[0]!.snoozedUntil)
             ? (members[0]!.snoozedUntil ?? null)
             : null,
+        folder: section === "active" ? (folders.get(groupId) ?? null) : null,
       };
       for (const key of keys) result.set(key, outline);
     }
@@ -201,6 +222,7 @@ export function useSidebarOutlines(input: {
   readonly settledThreads: readonly Thread[];
   /** Every loaded thread, so a heading finds its group's icon in a closed section. */
   readonly loadedThreads: readonly Thread[];
+  readonly folders: ThreadGroupFolders;
 }) {
   const { routeKey, threadKeys } = input;
   const [stored, setStored] = useLocalStorage(
@@ -217,13 +239,33 @@ export function useSidebarOutlines(input: {
         : [...ids, key].slice(-MAX_COLLAPSED_GROUPS),
     );
   };
+  const toggled = new Set(stored);
   const outlines = sidebarOutlines(
     input.sections,
-    new Set(stored),
+    toggled,
     routeKey,
     input.settledThreads,
     input.loadedThreads,
+    input.folders,
   );
+  const groupFolders = new Map<string, SidebarGroupFolder>();
+  for (const outline of new Set(outlines.values())) {
+    const { folder } = outline;
+    if (folder === null) continue;
+    const key = threadGroupFolderKey(folder);
+    const listed = groupFolders.get(key);
+    groupFolders.set(key, {
+      id: key,
+      name: folder,
+      groupCount: (listed?.groupCount ?? 0) + 1,
+      members: [...(listed?.members ?? []), ...outline.members],
+      collapsed: toggled.has(key),
+      active: listed?.active === true || outline.active,
+    });
+  }
+  const folderCollapsed = (outline: Outline | undefined) =>
+    outline?.folder != null &&
+    groupFolders.get(threadGroupFolderKey(outline.folder))?.collapsed === true;
   return {
     /** By thread key. */
     outlines,
@@ -234,9 +276,13 @@ export function useSidebarOutlines(input: {
       [...outlines.values()].map((outline) => [outline.group.id, outline]),
     ),
     toggleGroup,
+    /** By folder row id. */
+    groupFolders,
+    toggleFolder: (name: string) => setStored((ids) => toggleThreadGroupFolder(ids, name)),
     // A collapsed group still shows the open thread's row, so settling it finds the thread after it.
     orderedThreadKeys: threadKeys.filter(
-      (key) => key === routeKey || !outlines.get(key)?.collapsed,
+      (key) =>
+        key === routeKey || (!outlines.get(key)?.collapsed && !folderCollapsed(outlines.get(key))),
     ),
   };
 }
@@ -271,6 +317,10 @@ export function SidebarThreadGroup(props: {
   const [presets, setPresets] = useState<readonly SnoozePreset[]>([]);
   const [destinations, setDestinations] = useState<readonly ThreadGroupDestination[]>([]);
   const { environmentId } = members[0]!;
+  const folders = useThreadGroupFolders();
+  const updateFolders = useUpdateThreadGroupFolders();
+  const folder = folders.get(group.id) ?? null;
+  const [canEditFolders, setCanEditFolders] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   // Right click opens the menu at the pointer; the ⋯ button opens it under the button.
   const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
@@ -307,6 +357,7 @@ export function SidebarThreadGroup(props: {
     const now = new Date();
     setSnoozeGateNowMs(now.getTime());
     setDestinations(props.newThreadDestinations());
+    setCanEditFolders(readCanEditThreadGroupFolders());
     if (!snoozed) setPresets(resolveSnoozePresets(now, props.timestampFormat, environmentId, m));
   };
   const sharedWake = props.outline.sharedWakeAt;
@@ -349,6 +400,7 @@ export function SidebarThreadGroup(props: {
       // The gap above is padding: the drag preview sums row heights and ignores margins.
       className={cn(
         "group/thread-group relative flex h-9 shrink-0 list-none items-center pt-1",
+        props.outline.folder !== null && "ms-3",
         props.tint &&
           cn(
             "isolate before:absolute before:inset-x-0 before:top-1 before:bottom-0 before:-z-10 before:rounded-t-md",
@@ -583,6 +635,42 @@ export function SidebarThreadGroup(props: {
               </MenuSubPopup>
             </MenuSub>
           )}
+          <MenuSeparator />
+          {canEditFolders ? (
+            <MenuSub>
+              <MenuSubTrigger>
+                <FolderIcon />
+                <T>Move to folder</T>
+              </MenuSubTrigger>
+              <MenuSubPopup>
+                {threadGroupFolderChoices(folders)
+                  .filter((name) => name !== folder)
+                  .map((name) => (
+                    <MenuItem
+                      key={name}
+                      onClick={() => void updateFolders(threadGroupFolderPatch([group], name))}
+                    >
+                      <FolderIcon />
+                      {name}
+                    </MenuItem>
+                  ))}
+                <MenuSeparator />
+                <MenuItem onClick={() => openThreadGroupFolderDialog({ kind: "create", group })}>
+                  <FolderPlusIcon />
+                  <T>New folder…</T>
+                </MenuItem>
+                {folder !== null ? (
+                  <MenuItem
+                    onClick={() => void updateFolders(threadGroupFolderPatch([group], null))}
+                  >
+                    <FolderMinusIcon />
+                    <T>Remove from folder</T>
+                  </MenuItem>
+                ) : null}
+              </MenuSubPopup>
+            </MenuSub>
+          ) : null}
+          <ThreadGroupSortSubmenu />
           <MenuSeparator />
           <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("rename")}>
             <PencilIcon />

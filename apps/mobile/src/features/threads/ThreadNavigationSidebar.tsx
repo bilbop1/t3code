@@ -1,3 +1,4 @@
+import { NeedsYouDock } from "../home/NeedsYouDock";
 import { renderProjectFilterIcon } from "../home/projectFilterIcon";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { threadGroupHeadingPermissions } from "@t3tools/client-runtime/state/thread-list";
@@ -87,6 +88,7 @@ import { WorkspaceSidebarColumn } from "../layout/workspace/WorkspaceSidebarColu
 import { useThreadRowLayout, useThreadSwipes } from "./thread-row-layout";
 import {
   renderThreadListProjectFolderRow,
+  ThreadListGroupFolderHeader,
   ThreadListGroupHeader,
   ThreadListPendingRow,
   ThreadListRow,
@@ -333,6 +335,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     collapsedProjectFolderKeys,
     toggledGroupKeys,
     toggleThreadGroup,
+    groupArrangement,
+    toggleGroupFolder,
     toggleSettledShelf,
     toggleSnoozedShelf,
     toggleWorkingShelf,
@@ -405,6 +409,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     settledShelfExpanded,
     selectedThreadKey,
     toggledGroupKeys,
+    groupArrangement,
   });
   const visibleThreads = threadListItems.flatMap((item) =>
     item.type === "list-thread" ? [item.item.thread] : [],
@@ -689,6 +694,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           />
         );
       }
+      case "list-group-folder":
+        return (
+          <ThreadListGroupFolderHeader
+            folder={item.folder}
+            onToggle={toggleGroupFolder}
+            pane="sidebar"
+          />
+        );
       case "list-group":
         return (
           <ThreadListGroupHeader
@@ -901,6 +914,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
+                ListHeaderComponent={props.searchQuery.trim() ? null : <NeedsYouDock />}
                 ListEmptyComponent={listEmpty}
               />
             </GestureDetector>
@@ -965,6 +979,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
+                ListHeaderComponent={props.searchQuery.trim() ? null : <NeedsYouDock />}
                 ListEmptyComponent={listEmpty}
               />
             </GestureDetector>

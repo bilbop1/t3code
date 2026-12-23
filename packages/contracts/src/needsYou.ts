@@ -1,5 +1,14 @@
 import * as Schema from "effect/Schema";
 
+export const DockVideo = Schema.Struct({
+  title: Schema.String,
+  /** An https/http address, or a file:/// path on the machine that serves the cards. */
+  url: Schema.String,
+  posterUrl: Schema.optionalKey(Schema.String),
+  durationSeconds: Schema.optionalKey(Schema.Number),
+});
+export type DockVideo = typeof DockVideo.Type;
+
 export const DockCards = Schema.Array(
   Schema.Struct({
     id: Schema.String,
@@ -8,6 +17,7 @@ export const DockCards = Schema.Array(
     group: Schema.Literals(["Money & Deadlines", "Ready to Ship", "Quick Unlocks"]),
     waiting: Schema.Boolean,
     actions: Schema.Array(Schema.Struct({ label: Schema.String, url: Schema.String })),
+    videos: Schema.optionalKey(Schema.Array(DockVideo)),
   }),
 );
 export type DockCards = typeof DockCards.Type;
