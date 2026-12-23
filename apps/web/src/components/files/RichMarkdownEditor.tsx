@@ -197,20 +197,18 @@ function ActiveChunk({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- map the first click after ProseMirror has mounted and laid out its DOM
   useLayoutEffect(() => {
     if (!editor) return;
-    let pos: number | undefined;
-    let seen = 0;
+    const matches: number[] = [];
     if (click.text)
       editor.state.doc.descendants((node, at) => {
-        if (
-          node.isTextblock &&
-          node.textContent.trim() === click.text &&
-          seen++ === click.occurrence
-        ) {
-          pos = at + 1 + Math.min(node.content.size, click.offset ?? 0);
+        if (node.isTextblock && node.textContent.trim() === click.text) {
+          matches.push(at + 1 + Math.min(node.content.size, click.offset ?? 0));
         }
       });
-    pos ??= editor.view.posAtCoords({ left: click.x, top: click.y })?.pos;
-    editor.commands.setTextSelection(pos ?? editor.state.doc.content.size - 1);
+    const pos =
+      matches[click.occurrence ?? -1] ??
+      editor.view.posAtCoords({ left: click.x, top: click.y })?.pos ??
+      editor.state.doc.content.size - 1;
+    editor.commands.setTextSelection(pos);
     editor.view.focus();
   }, [editor, click]);
   return (

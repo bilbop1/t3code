@@ -5,7 +5,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { render, stubGlobal } from "../../../test/render";
 import { NeedsYouVideo } from "./NeedsYouVideo";
 
-// The poster stays unloaded, so the fake address is never requested.
+// The test server holds this address open, so the player keeps loading and never fails.
 class HiddenIntersectionObserver {
   observe() {}
   disconnect() {}
@@ -14,14 +14,14 @@ class HiddenIntersectionObserver {
 it("expands a muted poster into a player and folds it when the full-size viewer opens", async () => {
   using _observer = stubGlobal("IntersectionObserver", HiddenIntersectionObserver);
   const onVisit = vi.fn();
-  const url = "https://media.invalid/cut.mp4";
+  const url = new URL("/__test-pending/video.mp4", window.location.href).href;
   function Card() {
     const [expanded, setExpanded] = useState(false);
     return (
       <NeedsYouVideo
         environmentId={EnvironmentId.make("local")}
         video={{ title: "Final cut", url, durationSeconds: 65 }}
-        onHost={false}
+        onHost
         expanded={expanded}
         onExpandedChange={setExpanded}
         onVisit={onVisit}
