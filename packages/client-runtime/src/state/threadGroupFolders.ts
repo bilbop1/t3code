@@ -3,7 +3,7 @@ import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import type { ThreadGroupSortOrder } from "@t3tools/contracts/settings";
 import * as Equal from "effect/Equal";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 
 import type { EnvironmentThreadShell } from "./models.ts";
@@ -104,7 +104,7 @@ export function toggleThreadGroupFolder(toggled: readonly string[], name: string
  * One machine's folder wins over another's for a group both list, in the order given, so every
  * client reads the same folder while a machine is behind.
  */
-export function mergeThreadGroupFolders(
+function mergeThreadGroupFolders(
   settings: Iterable<{ readonly threadGroupFolders?: Readonly<Record<string, string>> } | null>,
 ): ThreadGroupFolders {
   const folders = new Map<string, string>();
@@ -163,7 +163,7 @@ export function threadGroupFolderTargets(
 }
 
 /** Every folder in use, by name. */
-export function threadGroupFolderNames(folders: ThreadGroupFolders): string[] {
+function threadGroupFolderNames(folders: ThreadGroupFolders): string[] {
   return [...new Set(folders.values())].sort((a, b) => a.localeCompare(b));
 }
 

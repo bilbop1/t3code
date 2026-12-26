@@ -16,7 +16,7 @@ import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { type DockVideo, safeDockUrl } from "@t3tools/contracts/needsYou";
 import { mediaMimeType } from "@t3tools/shared/mediaPreview";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react-native";
 import { useState, useSyncExternalStore } from "react";
 import { Pressable, View } from "react-native";

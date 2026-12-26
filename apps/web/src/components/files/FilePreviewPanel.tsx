@@ -124,7 +124,11 @@ import { FileExplorerPane } from "./FileExplorerPane";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
-import { markdownPieces, type MarkdownPiece } from "./markdownPieces";
+import {
+  editableMarkdownPieces,
+  markdownPieces,
+  updateEditedMarkdownPieces,
+} from "./markdownPieces";
 import { createPositionMemory, PreviewPositionKey, previewPositionKey } from "./previewPosition";
 import {
   type FileCommentAnnotationEntry,
@@ -1526,72 +1530,48 @@ function RenderedMarkdownSurface({
   const saveTarget = { environmentId, cwd, relativePath };
   useFileSaveSession(saveTarget, onPendingChange);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
+  const canEdit = !readOnly && /\.(md|markdown)$/i.test(relativePath);
+  const buildDraft = () => {
+    if (!canEdit) {
+      return {
+        contents,
+        math,
+        canEdit,
+        pieces: markdownPieces(contents, math),
+        definitions: "",
+        editable: false,
+      };
+    }
+    const split = editableMarkdownPieces(contents, math);
+    return {
+      contents,
+      math,
+      canEdit,
+      pieces: split.pieces,
+      definitions: split.definitions,
+      editable: split.editable,
+    };
+  };
   // Keep piece boundaries stable while typing. Re-splitting at 4 KB would move the
   // caret (and its undo history) to another virtual row mid-keystroke.
-  const [draft, setDraft] = useState(() => ({
-    contents,
-    math,
-    pieces: markdownPieces(contents, math),
-  }));
-  if (draft.contents !== contents || draft.math !== math) {
-    setDraft({ contents, math, pieces: markdownPieces(contents, math) });
+  const [draft, setDraft] = useState(buildDraft);
+  if (draft.contents !== contents || draft.math !== math || draft.canEdit !== canEdit) {
+    setDraft(buildDraft());
   }
   const change = useStableCallback((start: number, before: string, next: string) => {
     const current = getProjectFileContents(environmentId, cwd, relativePath);
     if (readOnly || current !== contents || current.slice(start, start + before.length) !== before)
       return false;
     const updated = current.slice(0, start) + next + current.slice(start + before.length);
-    const delta = next.length - before.length;
-    const pieces: MarkdownPiece[] = draft.pieces.map((piece) => {
-      if (piece.start === start && piece.source.length === before.length) {
-        let rebuilt: MarkdownPiece | null | undefined;
-        const load = () => {
-          if (rebuilt === undefined) rebuilt = markdownPieces(next, math)[0] ?? null;
-          return rebuilt;
-        };
-        const emptyRoot = { type: "root" as const, children: [] };
-        return {
-          get tree() {
-            return load()?.tree ?? emptyRoot;
-          },
-          source: next,
-          start,
-          get findTree() {
-            return load()?.findTree ?? emptyRoot;
-          },
-          get ids() {
-            return load()?.ids ?? [];
-          },
-          get plainText() {
-            return load()?.plainText;
-          },
-        };
-      }
-      if (delta !== 0 && piece.start > start) {
-        return {
-          get tree() {
-            return piece.tree;
-          },
-          get source() {
-            return piece.source;
-          },
-          get start() {
-            return piece.start + delta;
-          },
-          get findTree() {
-            return piece.findTree;
-          },
-          get ids() {
-            return piece.ids;
-          },
-          get plainText() {
-            return piece.plainText;
-          },
-        };
-      }
-      return piece;
-    });
-    setDraft({ contents: updated, math, pieces });
+    const pieces = updateEditedMarkdownPieces(
+      draft.pieces,
+      start,
+      before.length,
+      next,
+      draft.definitions,
+      math,
+    );
+    setDraft({ ...draft, contents: updated, pieces });
     setProjectFileQueryData(environmentId, cwd, relativePath, updated, current);
     changeFileSaveSession(saveTarget, updated);
     return true;
@@ -1611,9 +1591,7 @@ function RenderedMarkdownSurface({
     <ChunkedMarkdown
       text={contents}
       pieces={draft.pieces}
-      editing={
-        !readOnly && /\.(md|markdown)$/i.test(relativePath) ? { contents, change } : undefined
-      }
+      editing={draft.editable ? { contents, change } : undefined}
       cwd={cwd}
       relativePath={relativePath}
       threadRef={threadRef}

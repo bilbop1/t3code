@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
+import { T, Var, msg, useGT, useMessages } from "gt-react";
 import {
   Check,
   Pin,
@@ -27,6 +28,13 @@ import "./atlas.css";
 
 const decode = Schema.decodeUnknownSync(IntentPage);
 const icons = [Folder, Layers, Compass, Shapes, Box];
+const STATUS_OPTIONS = [
+  { value: "All", label: msg("All") },
+  { value: "Open", label: msg("Open") },
+  { value: "Done", label: msg("Done") },
+  { value: "Pinned", label: msg("Pinned") },
+] as const;
+
 function identity(id: string) {
   let hash = 0;
   for (const c of id) hash = (Math.imul(hash, 31) + c.charCodeAt(0)) >>> 0;
@@ -53,18 +61,23 @@ async function fetchPage(before: number | null, signal: AbortSignal) {
 }
 
 function useLayout(items: readonly AtlasIntent[]) {
-  const [layout, setLayout] = useState<ReturnType<typeof shuffleSnap> | null>(null);
+  const [computed, setComputed] = useState<{
+    readonly items: readonly AtlasIntent[];
+    readonly result: ReturnType<typeof shuffleSnap>;
+  } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- computes grid layout in a dedicated Web Worker and terminates it on item change or unmount
   useEffect(() => {
-    setLayout(null);
     const docs = items.map(({ text, projectId }) => ({ text: text.slice(0, 4096), projectId }));
     if (!docs.length) return;
     const worker = new Worker(new URL("./layout.worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (e: MessageEvent<ReturnType<typeof shuffleSnap>>) => setLayout(e.data);
-    worker.onerror = () => setLayout(shuffleSnap(docs));
+    worker.onmessage = (e: MessageEvent<ReturnType<typeof shuffleSnap>>) =>
+      setComputed({ items, result: e.data });
+    worker.onerror = () => setComputed({ items, result: shuffleSnap(docs) });
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Worker.postMessage has no targetOrigin parameter
     worker.postMessage(docs);
     return () => worker.terminate();
   }, [items]);
-  return layout;
+  return computed?.items === items ? computed.result : null;
 }
 
 export default function Atlas({
@@ -74,6 +87,8 @@ export default function Atlas({
   environmentId: EnvironmentId;
   close: () => void;
 }) {
+  const gt = useGT();
+  const m = useMessages();
   const dialog = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
   const [items, setItems] = useState<readonly AtlasIntent[]>([]);
@@ -90,15 +105,15 @@ export default function Atlas({
   const [playing, setPlaying] = useState(false);
   const [marks, setMarks] = useState(new Map<string, Marks>());
   const [unsaved, setUnsaved] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens and closes the imperative HTMLDialogElement top-layer modal on mount/unmount
   useEffect(() => {
     const modal = dialog.current!;
     modal.showModal();
     return () => modal.close();
   }, []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches paginated history with AbortController tied to the active request
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setFailed(false);
     void fetchPage(request.cursor, controller.signal)
       .then((page) => {
         if (controller.signal.aborted) return;
@@ -129,44 +144,39 @@ export default function Atlas({
     return () => controller.abort();
   }, [request, environmentId]);
 
-  const projects = useMemo(() => {
-    const groups = new Map<string, { name: string; count: number }>();
-    for (const item of items)
-      groups.set(item.projectId, {
-        name: item.project,
-        count: (groups.get(item.projectId)?.count ?? 0) + 1,
-      });
-    return Array.from(groups).sort((a, b) => b[1].count - a[1].count);
-  }, [items]);
-  const scope = useMemo(
-    () => (project ? items.filter((item) => item.projectId === project) : items),
-    [project, items],
-  );
+  const projectGroups = new Map<string, { name: string; count: number }>();
+  for (const item of items)
+    projectGroups.set(item.projectId, {
+      name: item.project,
+      count: (projectGroups.get(item.projectId)?.count ?? 0) + 1,
+    });
+  const projects = Array.from(projectGroups).sort((a, b) => b[1].count - a[1].count);
+  const scope = project ? items.filter((item) => item.projectId === project) : items;
   const layout = useLayout(scope);
-  const days = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const row of scope) {
-      const key = day(row.date);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return Array.from(counts);
-  }, [scope]);
+  const dayCounts = new Map<string, number>();
+  for (const row of scope) {
+    const key = day(row.date);
+    dayCounts.set(key, (dayCounts.get(key) ?? 0) + 1);
+  }
+  const days = Array.from(dayCounts);
   const maxDay = days.reduce((max, [, n]) => Math.max(max, n), 1);
   const end = Math.max(0, days.length - 1);
   const position = index ?? end;
   const cutoff = days[position]?.[0];
+  const activePlaying = playing && position < end;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- advances timeline scrubber on a window timer while playback is active
   useEffect(() => {
-    if (!playing) return;
-    if (position >= end) {
-      setPlaying(false);
-      return;
-    }
+    if (!activePlaying) return;
     const timer = window.setTimeout(
-      () => setIndex(position + 1),
+      () => {
+        const nextPosition = position + 1;
+        setIndex(nextPosition);
+        if (nextPosition >= end) setPlaying(false);
+      },
       Math.max(70, Math.min(600, 12000 / days.length)),
     );
     return () => window.clearTimeout(timer);
-  }, [playing, position, end, days.length]);
+  }, [activePlaying, position, end, days.length]);
 
   const search = query.toLowerCase().trim();
   const shown = scope.flatMap((item, i) => {
@@ -184,6 +194,11 @@ export default function Atlas({
     return [{ item, slot: layout?.slots[i] ?? i, mark }];
   });
   const current = shown.find((row) => row.item.id === selected);
+  function triggerRequest(cursor: number | null) {
+    setLoading(true);
+    setFailed(false);
+    setRequest({ cursor });
+  }
   function focus(id: string) {
     setProject(id);
     setIndex(null);
@@ -201,44 +216,49 @@ export default function Atlas({
     }
   }
   return createPortal(
-    <dialog aria-label="Intent Atlas" ref={dialog} className="intent-atlas" onCancel={close}>
+    <dialog aria-label={gt`Intent Atlas`} ref={dialog} data-intent-atlas="" onCancel={close}>
       <header>
         <h1>
           <Grid2X2 />
-          Intent Atlas
+          <T>Intent Atlas</T>
         </h1>
         <span>
-          {shown.length.toLocaleString()} of {scope.length.toLocaleString()} messages
+          <T>
+            <Var>{shown.length.toLocaleString()}</Var> of <Var>{scope.length.toLocaleString()}</Var>{" "}
+            messages
+          </T>
         </span>
         <input
           type="search"
-          placeholder="Search your words…"
-          aria-label="Search your words"
+          placeholder={gt`Search your words…`}
+          aria-label={gt`Search your words`}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          {["All", "Open", "Done", "Pinned"].map((s) => (
-            <option key={s}>{s}</option>
+        <select aria-label={gt`Status`} value={status} onChange={(e) => setStatus(e.target.value)}>
+          {STATUS_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {m(option.label)}
+            </option>
           ))}
         </select>
         <button aria-pressed={!list} onClick={() => setList(false)}>
           <Grid2X2 size={15} />
-          Map
+          <T>Map</T>
         </button>
         <button aria-pressed={list} onClick={() => setList(true)}>
           <List size={15} />
-          List
+          <T>List</T>
         </button>
-        <button aria-label="Close atlas" onClick={close}>
+        <button aria-label={gt`Close atlas`} onClick={close}>
           <X size={18} />
         </button>
       </header>
-      <div className="ia-body">
-        <nav aria-label="Projects">
+      <div data-ia-body="">
+        <nav aria-label={gt`Projects`}>
           <button aria-pressed={!project} onClick={() => focus("")}>
             <Layers size={16} />
-            All projects <small>{items.length}</small>
+            <T>All projects</T> <small>{items.length}</small>
           </button>
           {projects.map(([id, p]) => {
             const { Icon, color } = identity(id);
@@ -251,33 +271,51 @@ export default function Atlas({
             );
           })}
           {loading ? (
-            <p role="status">Loading history…</p>
+            <p role="status">
+              <T>Loading history…</T>
+            </p>
           ) : failed ? (
-            <button onClick={() => setRequest({ ...request })}>History unavailable. Retry</button>
+            <button onClick={() => triggerRequest(request.cursor)}>
+              <T>History unavailable. Retry</T>
+            </button>
           ) : before ? (
-            <button onClick={() => setRequest({ cursor: before })}>Load earlier messages</button>
+            <button onClick={() => triggerRequest(before)}>
+              <T>Load earlier messages</T>
+            </button>
           ) : null}
-          {unsaved && <p>Storage unavailable. Changes last until you close this view.</p>}
+          {unsaved && (
+            <p>
+              <T>Storage unavailable. Changes last until you close this view.</T>
+            </p>
+          )}
         </nav>
         <main>
           {!shown.length ? (
             <p>
               {loading
-                ? "Loading…"
+                ? gt`Loading…`
                 : failed
-                  ? "Could not read history."
+                  ? gt`Could not read history.`
                   : before
-                    ? "No matches in the loaded messages. Try loading earlier messages."
-                    : "No matching messages."}
+                    ? gt`No matches in the loaded messages. Try loading earlier messages.`
+                    : gt`No matching messages.`}
             </p>
           ) : list ? (
             <table>
               <thead>
                 <tr>
-                  <th>Sent</th>
-                  <th>Project</th>
-                  <th>Message</th>
-                  <th>Done</th>
+                  <th>
+                    <T>Sent</T>
+                  </th>
+                  <th>
+                    <T>Project</T>
+                  </th>
+                  <th>
+                    <T>Message</T>
+                  </th>
+                  <th>
+                    <T>Done</T>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -305,7 +343,7 @@ export default function Atlas({
                       <td>
                         <input
                           type="checkbox"
-                          aria-label={"Done: " + headline(item.text)}
+                          aria-label={gt`Done: ${{ text: headline(item.text) }}`}
                           checked={mark?.done ?? false}
                           onChange={() => toggle(item.id, "done")}
                         />
@@ -315,10 +353,12 @@ export default function Atlas({
               </tbody>
             </table>
           ) : !layout ? (
-            <p>Arranging messages…</p>
+            <p>
+              <T>Arranging messages…</T>
+            </p>
           ) : (
             <div
-              className="ia-grid"
+              data-ia-grid=""
               style={{
                 gridTemplateColumns: "repeat(" + layout.columns + ",minmax(36px,1fr))",
                 gridTemplateRows: "repeat(" + layout.rows + ",minmax(36px,1fr))",
@@ -329,7 +369,6 @@ export default function Atlas({
                 return (
                   <button
                     key={item.id}
-                    title={item.project + " · " + headline(item.text)}
                     aria-label={headline(item.text)}
                     aria-pressed={selected === item.id}
                     style={{
@@ -340,9 +379,9 @@ export default function Atlas({
                     onClick={() => setSelected(item.id)}
                   >
                     {mark?.done ? (
-                      <Check aria-label="Done" />
+                      <Check aria-label={gt`Done`} />
                     ) : mark?.pinned ? (
-                      <Pin aria-label="Pinned" />
+                      <Pin aria-label={gt`Pinned`} />
                     ) : (
                       <Icon />
                     )}
@@ -355,7 +394,7 @@ export default function Atlas({
         </main>
         {current && (
           <aside>
-            <button aria-label="Close message" onClick={() => setSelected("")}>
+            <button aria-label={gt`Close message`} onClick={() => setSelected("")}>
               <X size={16} />
             </button>
             <button
@@ -371,14 +410,14 @@ export default function Atlas({
               onClick={() => toggle(selected, "pinned")}
             >
               <Pin size={15} />
-              {current.mark?.pinned ? "Unpin" : "Pin"}
+              {current.mark?.pinned ? gt`Unpin` : gt`Pin`}
             </button>
             <button
               aria-pressed={current.mark?.done ?? false}
               onClick={() => toggle(selected, "done")}
             >
               <Check size={15} />
-              {current.mark?.done ? "Reopen" : "Mark done"}
+              {current.mark?.done ? gt`Reopen` : gt`Mark done`}
             </button>
             <button
               onClick={() => {
@@ -389,29 +428,28 @@ export default function Atlas({
                 close();
               }}
             >
-              Open thread <ArrowUpRight size={15} />
+              <T>Open thread</T> <ArrowUpRight size={15} />
             </button>
           </aside>
         )}
       </div>
       <footer>
         <button
-          aria-label={playing ? "Pause" : "Play"}
+          aria-label={activePlaying ? gt`Pause` : gt`Play`}
           disabled={!end}
           onClick={() => {
-            if (!playing && position === end) setIndex(0);
-            setPlaying(!playing);
+            if (!activePlaying && position === end) setIndex(0);
+            setPlaying(!activePlaying);
           }}
         >
-          {playing ? <Pause size={17} /> : <Play size={17} />}
+          {activePlaying ? <Pause size={17} /> : <Play size={17} />}
         </button>
-        <span>{cutoff ?? "No dates"}</span>
+        <span>{cutoff ?? gt`No dates`}</span>
         <div>
-          <div className="ia-histogram">
+          <div data-ia-histogram="">
             {days.map(([d, n], i) => (
               <i
                 key={d}
-                title={d + " · " + n}
                 style={{
                   height: Math.max(7, (100 * n) / maxDay) + "%",
                   opacity: i <= position ? 1 : 0.23,
@@ -421,7 +459,7 @@ export default function Atlas({
           </div>
           <input
             type="range"
-            aria-label="Show messages through"
+            aria-label={gt`Show messages through`}
             aria-valuetext={cutoff}
             min={0}
             max={end}
@@ -438,7 +476,7 @@ export default function Atlas({
             setPlaying(false);
           }}
         >
-          Latest
+          <T>Latest</T>
         </button>
       </footer>
     </dialog>,

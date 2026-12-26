@@ -15,7 +15,7 @@ import { environmentServerConfigsAtom, serverEnvironment } from "./server";
 import { readEnvironmentScope } from "./session";
 import { useAtomCommand } from "./use-atom-command";
 
-export const threadGroupFoldersAtom = createThreadGroupFoldersAtom(environmentServerConfigsAtom);
+const threadGroupFoldersAtom = createThreadGroupFoldersAtom(environmentServerConfigsAtom);
 
 export const useThreadGroupFolders = () => useAtomValue(threadGroupFoldersAtom);
 

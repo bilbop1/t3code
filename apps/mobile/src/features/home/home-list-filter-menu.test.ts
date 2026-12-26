@@ -1,10 +1,8 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { menuActionsFromAppBarItems } from "../../components/ui/menuActionItems";
 import type { MenuActionWithLeading } from "../../components/ui/Menu.types";
 import { buildHomeListFilterMenuItems } from "./home-list-filter-menu";
-
-vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 
 describe("buildHomeListFilterMenuItems", () => {
   it("carries each project's icon into the Android menu rows", () => {

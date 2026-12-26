@@ -403,7 +403,7 @@ export function ChunkedMarkdown(props: {
               {props.editing ? (
                 <EditableMarkdownChunk
                   preview={preview}
-                  source={props.editing.contents.slice(item.start, item.start + item.source.length)}
+                  source={item.source}
                   start={item.start}
                   wholeFile={props.editing.contents}
                   onEdit={props.editing.change}
