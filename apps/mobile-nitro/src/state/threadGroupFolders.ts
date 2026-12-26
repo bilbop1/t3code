@@ -8,7 +8,8 @@ import {
   threadGroupFolderTargets,
 } from "@t3tools/client-runtime/state/thread-group-folders";
 import { threadGroupName } from "@t3tools/client-runtime/state/thread-groups";
-import { AuthOrchestrationOperateScope, type ThreadGroup } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import { msg } from "gt-i18n";
 

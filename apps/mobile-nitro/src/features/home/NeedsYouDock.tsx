@@ -9,7 +9,8 @@ import {
   layoutDockCards,
   snoozeUntil,
 } from "@t3tools/client-runtime/state/needs-you";
-import { type DockVideo, type EnvironmentId, safeDockUrl } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type DockVideo, safeDockUrl } from "@t3tools/contracts/needsYou";
 import { mediaMimeType } from "@t3tools/shared/mediaPreview";
 import * as Equal from "effect/Equal";
 import { AsyncResult, Atom } from "effect/reactivity";

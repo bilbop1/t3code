@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { Grid2X2 } from "lucide-react";
-import { AuthOrchestrationReadScope } from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentScope } from "../../state/session";
 

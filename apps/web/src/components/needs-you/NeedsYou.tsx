@@ -7,12 +7,9 @@ import {
   layoutDockCards,
   snoozeUntil,
 } from "@t3tools/client-runtime/state/needs-you";
-import {
-  AuthFilesystemReadScope,
-  type DockCards,
-  type EnvironmentId,
-  safeDockUrl,
-} from "@t3tools/contracts";
+import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type DockCards, safeDockUrl } from "@t3tools/contracts/needsYou";
 import { isLoopbackHost } from "@t3tools/shared/preview";
 import * as Option from "effect/Option";
 import { T, useGT } from "gt-react";

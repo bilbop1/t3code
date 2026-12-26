@@ -3,7 +3,7 @@ import {
   renameThreadGroupFolderPatch,
   threadGroupFolderPatch,
 } from "@t3tools/client-runtime/state/thread-group-folders";
-import type { ThreadGroup } from "@t3tools/contracts";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { T, useGT } from "gt-react";
 import { FolderIcon } from "lucide-react";
 import { useState } from "react";

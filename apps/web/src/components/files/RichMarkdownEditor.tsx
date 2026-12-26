@@ -17,7 +17,8 @@ import {
   type MouseEvent,
 } from "react";
 import { useGT } from "gt-react";
-import { FileMarkdownPreview } from "./FileMarkdownPreview";
+import ChatMarkdown from "~/components/ChatMarkdown";
+import { FileMarkdownPreview, fileMarkdownBaseDir } from "./FileMarkdownPreview";
 import { richMarkdownDocument } from "./richMarkdown";
 import { markdownExtensions, PreservedMarkdown } from "./richMarkdownExtensions";
 
@@ -28,10 +29,12 @@ function PreservedBlock({ node }: NodeViewProps) {
   const preview = useContext(PreviewContext)!;
   return (
     <NodeViewWrapper contentEditable={false}>
-      <FileMarkdownPreview
-        {...preview}
+      <ChatMarkdown
         text={node.attrs.source}
-        onTaskListChange={undefined}
+        cwd={preview.cwd}
+        imageBaseDir={fileMarkdownBaseDir(preview.cwd, preview.relativePath)}
+        threadRef={preview.threadRef}
+        workspaceMutationId={preview.workspaceMutationId}
         className="my-2"
       />
     </NodeViewWrapper>

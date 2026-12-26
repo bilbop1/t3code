@@ -1,4 +1,4 @@
-import { safeDockUrl, type DockCards, type DockVideo } from "@t3tools/contracts";
+import { safeDockUrl, type DockCards, type DockVideo } from "@t3tools/contracts/needsYou";
 import { mediaMimeType } from "@t3tools/shared/mediaPreview";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";

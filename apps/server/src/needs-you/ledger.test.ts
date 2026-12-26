@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { safeDockUrl } from "@t3tools/contracts";
+import { safeDockUrl } from "@t3tools/contracts/needsYou";
 import { readCards } from "./ledger.ts";
 
 describe("local ledger", () => {

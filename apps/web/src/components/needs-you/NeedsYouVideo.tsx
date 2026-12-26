@@ -4,7 +4,8 @@ import {
   formatDockDuration,
   isHostOnlyDockUrl,
 } from "@t3tools/client-runtime/state/needs-you";
-import type { DockVideo, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { DockVideo } from "@t3tools/contracts/needsYou";
 import { useGT } from "gt-react";
 import { ArrowUpRightIcon, FolderOpenIcon, Maximize2Icon, RepeatIcon, XIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";

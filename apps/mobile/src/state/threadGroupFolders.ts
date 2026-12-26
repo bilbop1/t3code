@@ -6,7 +6,7 @@ import {
   threadGroupFolderTargets,
   type threadGroupFolderPatch,
 } from "@t3tools/client-runtime/state/thread-group-folders";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import * as Cause from "effect/Cause";
 import { type M, msg } from "gt-react-native";
 

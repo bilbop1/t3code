@@ -6,7 +6,7 @@ import {
   threadGroupFolderTargets,
   type threadGroupFolderPatch,
 } from "@t3tools/client-runtime/state/thread-group-folders";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { useGT, useMessages } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";

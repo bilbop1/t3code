@@ -1,11 +1,7 @@
-import {
-  type AssetResource,
-  type DockCards,
-  type DockVideo,
-  type EnvironmentId,
-  type ExecutionEnvironmentDescriptor,
-  safeDockUrl,
-} from "@t3tools/contracts";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import { type DockCards, type DockVideo, safeDockUrl } from "@t3tools/contracts/needsYou";
 import { isLoopbackHost } from "@t3tools/shared/preview";
 
 export type DockCard = DockCards[number];

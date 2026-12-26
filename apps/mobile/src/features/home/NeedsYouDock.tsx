@@ -12,12 +12,9 @@ import {
   layoutDockCards,
   snoozeUntil,
 } from "@t3tools/client-runtime/state/needs-you";
-import {
-  AuthFilesystemReadScope,
-  type DockVideo,
-  type EnvironmentId,
-  safeDockUrl,
-} from "@t3tools/contracts";
+import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type DockVideo, safeDockUrl } from "@t3tools/contracts/needsYou";
 import { mediaMimeType } from "@t3tools/shared/mediaPreview";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";

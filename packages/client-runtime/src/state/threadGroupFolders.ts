@@ -1,4 +1,6 @@
-import type { EnvironmentId, ServerConfig, ThreadGroup } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import type { ThreadGroupSortOrder } from "@t3tools/contracts/settings";
 import * as Equal from "effect/Equal";
 import { Atom } from "effect/reactivity";

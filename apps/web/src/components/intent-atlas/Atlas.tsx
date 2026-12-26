@@ -16,7 +16,8 @@ import {
   X,
   ArrowUpRight,
 } from "lucide-react";
-import { IntentPage, type AtlasIntent, type EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { IntentPage, type AtlasIntent } from "@t3tools/contracts/intentAtlas";
 import * as Schema from "effect/Schema";
 import { readDesktopPrimaryBearerToken } from "../../environments/primary/desktopAuth";
 import { resolvePrimaryEnvironmentHttpUrl } from "../../environments/primary/target";

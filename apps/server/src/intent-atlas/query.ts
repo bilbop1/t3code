@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
-import type { AtlasIntent, IntentPage } from "@t3tools/contracts";
+import type { AtlasIntent, IntentPage } from "@t3tools/contracts/intentAtlas";
 
 const boilerplate =
   /(?:\[t3 code\s*:|#\s*agents\.md instructions|<(?:instructions|environment_context|system|developer|user_instructions|task_notification|subagent_notification|system-reminder|t3_code[^>]*|turn_aborted)\b|^\s*(?:system|developer|assistant|agent relay|delegated task|task notification|scheduled task)\s*:|^\s*act as the .*sub-agent|^\s*you are (?:codex|an? .*agent)\b|^\s*message type:\s*(?:message|final_answer))/imu;
