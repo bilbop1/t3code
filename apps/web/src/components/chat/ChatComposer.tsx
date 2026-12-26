@@ -1,5 +1,6 @@
 import { copySnapshot } from "./copySnapshot";
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
+import { appendDraftVoiceTranscript } from "@t3tools/client-runtime/voice-input";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { recordingFile } from "../files/voiceWaveform";
 import { readVoiceRecording, saveVoiceRecording } from "../../lib/voiceRecordingStore";
@@ -5352,6 +5353,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     environmentId={environmentId}
                     onOpen={onFileOpen}
                     onRemove={onRemoveEditingQueuedAttachment}
+                    onConvertVoiceToText={(attachmentId, transcript) => {
+                      const snapshot = readComposerSnapshot();
+                      const nextPrompt = appendDraftVoiceTranscript(snapshot.value, transcript);
+                      if (nextPrompt !== snapshot.value) {
+                        applyPromptReplacement(0, snapshot.value.length, nextPrompt, {
+                          expectedText: snapshot.value,
+                        });
+                      }
+                      onRemoveEditingQueuedAttachment(attachmentId);
+                    }}
                   />
                 )}
                 {composerAttachmentMediaRow}

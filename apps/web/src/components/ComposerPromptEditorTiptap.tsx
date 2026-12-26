@@ -168,6 +168,7 @@ import {
   type TimelineScrollKey,
 } from "./chat/pageScrollController";
 import { ContextChip } from "./ContextChip";
+import { formatInlineVoiceReplacement } from "@t3tools/client-runtime/voice-input";
 import {
   ComposerContextActionsContext,
   ComposerContextReferenceChip,
@@ -805,6 +806,27 @@ const ComposerContextReferenceExtension = Node.create({
 });
 
 function ComposerContextReferenceNodeView({ node, editor, getPos, deleteNode }: NodeViewProps) {
+  const replaceWithText = (transcript: string) => {
+    const pos = typeof getPos === "function" ? getPos() : null;
+    if (typeof pos !== "number") return;
+    const before = pos > 1 ? editor.state.doc.textBetween(pos - 1, pos, "\n", "\0") : "";
+    const after =
+      pos + node.nodeSize < editor.state.doc.content.size
+        ? editor.state.doc.textBetween(pos + node.nodeSize, pos + node.nodeSize + 1, "\n", "\0")
+        : "";
+    const replacement = formatInlineVoiceReplacement(
+      before === "\0" ? "x" : before || undefined,
+      after === "\0" ? "x" : after || undefined,
+      transcript,
+    );
+    if (!replacement) return;
+    editor
+      .chain()
+      .focus()
+      .insertContentAt({ from: pos, to: pos + node.nodeSize }, replacement)
+      .run();
+  };
+
   return (
     <NodeViewWrapper
       as="span"
@@ -827,6 +849,7 @@ function ComposerContextReferenceNodeView({ node, editor, getPos, deleteNode }: 
     >
       <ComposerContextReferenceChip
         onRemove={deleteNode}
+        onReplaceWithText={replaceWithText}
         kind={(node.attrs.kind as string) ?? ""}
         contextId={(node.attrs.contextId as string) ?? ""}
         label={(node.attrs.label as string) ?? ""}

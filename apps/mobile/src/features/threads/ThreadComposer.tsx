@@ -28,6 +28,7 @@ import {
   isUsageLimitsCommand,
 } from "@t3tools/shared/usageLimits";
 import { isForkComposerCommand } from "@t3tools/shared/composerTrigger";
+import { appendDraftVoiceTranscript } from "@t3tools/client-runtime/voice-input";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { msg, T, useGT, useMessages } from "gt-react-native";
@@ -921,6 +922,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             attachments={stripAttachments}
             pendingImageCount={pendingNativeImageCount}
             onRemove={isEditorLocked ? () => undefined : props.onRemoveDraftImage}
+            onConvertVoiceToText={
+              isEditorLocked
+                ? undefined
+                : (attachmentId, transcript) => {
+                    const nextText = appendDraftVoiceTranscript(draftMessage, transcript);
+                    if (nextText !== draftMessage) props.onChangeDraftMessage(nextText);
+                    props.onRemoveDraftImage(attachmentId);
+                  }
+            }
             onPressPreview={isEditorLocked ? undefined : onPressPreview}
             onPressVideo={isEditorLocked ? undefined : onPressVideo}
             onPressDocument={

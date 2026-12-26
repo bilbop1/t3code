@@ -3,8 +3,11 @@ import {
   EnvironmentResourceNotFoundError,
 } from "@t3tools/contracts/environmentHttp";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { decodeSpeechWavPcm16, voiceM4aMode, type SpeechUpload } from "@t3tools/shared/speech";
 import * as Schema from "effect/Schema";
 import { msg, type Msg } from "gt-i18n";
+
+export const DRAFT_VOICE_HOVER_DWELL_MS = 500;
 
 const MAX_CACHED_TRANSCRIPTS = 500;
 const transcriptCache = new Map<string, string>();
@@ -130,4 +133,62 @@ export function describeVoiceAttachmentTranscriptionError(
     kind: "failed",
     message: msg("Couldn’t transcribe this recording. Try again."),
   };
+}
+
+export function prepareDraftVoiceSpeechUpload(input: {
+  readonly bytes: Uint8Array;
+  readonly name: string;
+  readonly mimeType?: string | undefined;
+  readonly capabilities?: object | undefined;
+}): SpeechUpload | null {
+  const isM4a = input.name.toLowerCase().endsWith(".m4a") || input.mimeType === "audio/mp4";
+  if (isM4a) {
+    return voiceM4aMode(input.capabilities) === "decode" ? { m4a: input.bytes } : null;
+  }
+  const s16le = decodeSpeechWavPcm16(input.bytes);
+  return s16le === null ? null : { s16le };
+}
+
+export function canTranscribeDraftVoice(
+  capabilities:
+    | {
+        readonly voiceTranscription?: boolean | undefined;
+        readonly voiceAttachmentTranscription?: boolean | undefined;
+        readonly voiceM4a?: unknown;
+      }
+    | undefined,
+  source: {
+    readonly name: string;
+    readonly mimeType?: string | undefined;
+    readonly hasLocalBytes: boolean;
+    readonly hasUploadedAttachment: boolean;
+  },
+): boolean {
+  if (!capabilities) return false;
+  if (source.hasLocalBytes && capabilities.voiceTranscription === true) {
+    const isM4a = source.name.toLowerCase().endsWith(".m4a") || source.mimeType === "audio/mp4";
+    if (!isM4a || voiceM4aMode(capabilities) === "decode") return true;
+  }
+  return source.hasUploadedAttachment && capabilities.voiceAttachmentTranscription === true;
+}
+
+export function appendDraftVoiceTranscript(existingText: string, transcript: string): string {
+  const trimmed = transcript.trim();
+  if (trimmed.length === 0) return existingText;
+  if (existingText.length === 0) return trimmed;
+  return /\s$/u.test(existingText) ? `${existingText}${trimmed}` : `${existingText} ${trimmed}`;
+}
+
+export function formatInlineVoiceReplacement(
+  beforeChar: string | undefined,
+  afterChar: string | undefined,
+  transcript: string,
+): string {
+  const trimmed = transcript.trim();
+  if (trimmed.length === 0) return "";
+  const needsLeadingSpace =
+    beforeChar !== undefined && beforeChar.length > 0 && !/[\s([{'"`“‘]/u.test(beforeChar);
+  const needsTrailingSpace =
+    afterChar !== undefined && afterChar.length > 0 && !/[\s.,!?;:)\]}'"`”’]/u.test(afterChar);
+  return `${needsLeadingSpace ? " " : ""}${trimmed}${needsTrailingSpace ? " " : ""}`;
 }

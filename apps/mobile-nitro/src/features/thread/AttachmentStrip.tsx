@@ -19,6 +19,7 @@ import { Icon } from "../../ui/Icon.tsx";
 import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { DraftVoiceConvertButton } from "./DraftVoiceConvertButton.tsx";
 import { formatVoiceElapsed } from "../voice/voiceInputPresentation.ts";
 
 // apps/mobile's ComposerAttachmentStrip: 72 pt tiles, 16 pt corners, a 22 pt remove button.
@@ -330,7 +331,7 @@ function QueuedTile(props: {
 function tileLayout(attachment: ChatAttachment | DraftAttachment) {
   return voiceMessageDuration(attachment) === null
     ? { width: TILE, height: TILE }
-    : { paddingRight: REMOVE + 8, height: VOICE_HEIGHT };
+    : { paddingRight: REMOVE + 8 };
 }
 
 /** apps/mobile's ComposerAttachmentStrip: a horizontal row of removable tiles above the draft. */
@@ -341,24 +342,40 @@ export function AttachmentStrip(props: {
   readonly enabled: boolean;
   readonly onRemove: (id: string) => void;
   readonly onRemoveQueued: (id: string) => void;
+  readonly onConvertVoiceToText?: (id: string, transcript: string) => void;
+  readonly onConvertQueuedVoiceToText?: (id: string, transcript: string) => void;
   /** A tapped tile previews its attachment, like apps/mobile's draft strip. */
   readonly onPreview: (id: string) => void;
   readonly onPreviewQueued: (attachment: ChatAttachment) => void;
 }) {
   if (props.attachments.length === 0 && props.queued.length === 0) return null;
-  const height = [...props.queued, ...props.attachments].every(
+  const hasVoice = [...props.queued, ...props.attachments].some(
     (attachment) => voiceMessageDuration(attachment) !== null,
-  )
-    ? VOICE_HEIGHT
-    : TILE;
+  );
   return (
-    <ScrollView layout={{ flex: undefined, flexDirection: "row", height }}>
+    <ScrollView
+      layout={{ flex: undefined, flexDirection: "row", height: hasVoice ? undefined : TILE }}
+    >
       <ScrollViewContent layout={{ flexDirection: "row", gap: 10 }}>
         {props.queued.map((attachment) => (
           <View key={attachment.id} layout={tileLayout(attachment)}>
             <Pressable onPress={() => props.onPreviewQueued(attachment)}>
               <QueuedTile environmentId={props.environmentId} attachment={attachment} />
             </Pressable>
+            {props.enabled &&
+            voiceMessageDuration(attachment) !== null &&
+            props.onConvertQueuedVoiceToText ? (
+              <DraftVoiceConvertButton
+                environmentId={props.environmentId}
+                cacheId={attachment.id}
+                name={attachment.name}
+                mimeType={attachment.mimeType}
+                uploadedAttachmentId={attachment.id}
+                onConvertToText={(transcript) =>
+                  props.onConvertQueuedVoiceToText?.(attachment.id, transcript)
+                }
+              />
+            ) : null}
             {props.enabled ? (
               <RemoveButton
                 name={attachment.name}
@@ -373,6 +390,20 @@ export function AttachmentStrip(props: {
               <DraftTile environmentId={props.environmentId} attachment={attachment} />
             </Pressable>
             <UploadBadge environmentId={props.environmentId} attachment={attachment} />
+            {props.enabled &&
+            voiceMessageDuration(attachment) !== null &&
+            props.onConvertVoiceToText ? (
+              <DraftVoiceConvertButton
+                environmentId={props.environmentId}
+                cacheId={`draft:${attachment.id}`}
+                name={attachment.name}
+                mimeType={attachment.mimeType}
+                localPath={attachment.path}
+                onConvertToText={(transcript) =>
+                  props.onConvertVoiceToText?.(attachment.id, transcript)
+                }
+              />
+            ) : null}
             {props.enabled ? (
               <RemoveButton name={attachment.name} onPress={() => props.onRemove(attachment.id)} />
             ) : null}

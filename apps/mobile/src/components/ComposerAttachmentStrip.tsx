@@ -7,6 +7,7 @@ import { wholeUploadPercent } from "@t3tools/client-runtime/upload-progress";
 import { imageMimeType } from "@t3tools/shared/image";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { ThreadInlineFilePreview } from "../features/threads/ThreadInlineFilePreview";
+import { DraftVoiceConvertButton } from "../features/threads/DraftVoiceConvertButton";
 import { videoMimeType } from "@t3tools/shared/video";
 import { useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -47,6 +48,7 @@ export interface ComposerAttachmentStripProps {
     sourceIdentifier: string,
   ) => void;
   readonly onPressDocument?: (attachment: DraftComposerFileAttachment) => void;
+  readonly onConvertVoiceToText?: (attachmentId: string, transcript: string) => void;
   readonly imageSize?: number;
   readonly imageBorderRadius?: number;
   readonly removeButtonPlacement?: "overlay" | "gutter";
@@ -66,6 +68,7 @@ type ComposerAttachmentThumbnailProps = {
     sourceIdentifier: string,
   ) => void;
   readonly onPressDocument?: (attachment: DraftComposerFileAttachment) => void;
+  readonly onConvertVoiceToText?: (attachmentId: string, transcript: string) => void;
 };
 
 export function ComposerAttachmentThumbnail(props: ComposerAttachmentThumbnailProps) {
@@ -78,12 +81,27 @@ export function ComposerAttachmentThumbnail(props: ComposerAttachmentThumbnailPr
   return (
     <View style={duration === null ? { width: props.size, height: props.size } : undefined}>
       {duration !== null && attachment.type === "file" ? (
-        <ThreadInlineFilePreview
-          draft
-          source={{ kind: "document", attachment }}
-          voiceDuration={duration}
-          onOpen={props.onPressDocument ? () => props.onPressDocument?.(attachment) : undefined}
-        />
+        <View>
+          <ThreadInlineFilePreview
+            draft
+            source={{ kind: "document", attachment }}
+            voiceDuration={duration}
+            onOpen={props.onPressDocument ? () => props.onPressDocument?.(attachment) : undefined}
+          />
+          {props.environmentId && props.onConvertVoiceToText ? (
+            <DraftVoiceConvertButton
+              environmentId={props.environmentId}
+              cacheId={attachment.uploadedAttachmentId ?? `draft:${attachment.id}`}
+              name={attachment.name}
+              mimeType={attachment.mimeType}
+              localFileUri={attachment.fileUri}
+              uploadedAttachmentId={attachment.uploadedAttachmentId}
+              onConvertToText={(transcript) =>
+                props.onConvertVoiceToText?.(attachment.id, transcript)
+              }
+            />
+          ) : null}
+        </View>
       ) : (
         <ComposerAttachmentContent {...props} />
       )}
@@ -358,6 +376,7 @@ export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
                 onPressPreview={props.onPressPreview}
                 onPressVideo={props.onPressVideo}
                 onPressDocument={props.onPressDocument}
+                onConvertVoiceToText={props.onConvertVoiceToText}
               />
               <Pressable
                 accessibilityRole="button"

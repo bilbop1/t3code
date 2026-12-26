@@ -41,9 +41,14 @@ export {
   updateEnvironmentSpeechModelUnloadTimeout,
 } from "./environment.ts";
 export {
+  DRAFT_VOICE_HOVER_DWELL_MS,
+  appendDraftVoiceTranscript,
+  canTranscribeDraftVoice,
   describeVoiceAttachmentTranscriptionError,
+  formatInlineVoiceReplacement,
   getCachedVoiceAttachmentTranscript,
   loadVoiceAttachmentTranscript,
+  prepareDraftVoiceSpeechUpload,
   type VoiceAttachmentTranscriptionFailure,
   type VoiceAttachmentTranscriptionFailureKind,
 } from "./attachmentTranscript.ts";

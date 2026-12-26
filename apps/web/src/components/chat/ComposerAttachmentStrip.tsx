@@ -46,6 +46,7 @@ import { getRestingComposerImagePreviewCounts } from "../composerFooterLayout";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
+import { DraftVoicePreview } from "./DraftVoicePreview";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
@@ -766,6 +767,7 @@ export function ComposerQueuedAttachmentRow({
   environmentId,
   onOpen,
   onRemove,
+  onConvertVoiceToText,
 }: {
   readonly environmentId: EnvironmentId;
   readonly onOpen: (file: ChatFileAttachment) => void;
@@ -774,6 +776,7 @@ export function ComposerQueuedAttachmentRow({
     readonly url: string | null;
   }>;
   readonly onRemove: (attachmentId: string) => void;
+  readonly onConvertVoiceToText?: ((attachmentId: string, transcript: string) => void) | undefined;
 }) {
   const gt = useGT();
   return (
@@ -783,21 +786,35 @@ export function ComposerQueuedAttachmentRow({
           const duration = voiceMessageDuration(attachment);
           if (duration !== null) {
             return (
-              <InlineAudioPreview
+              <DraftVoicePreview
                 key={attachment.id}
-                name={attachment.name}
-                voiceDuration={duration}
                 environmentId={environmentId}
-                resource={{
-                  _tag: "attachment",
-                  attachmentId: attachment.id,
-                  fileName: attachment.name,
-                  mimeType: attachment.mimeType,
-                  disposition: "inline",
-                }}
-                onOpen={() => onOpen(attachment)}
-                onRemove={() => onRemove(attachment.id)}
-              />
+                cacheId={attachment.id}
+                name={attachment.name}
+                mimeType={attachment.mimeType}
+                file={null}
+                uploadedAttachmentId={attachment.id}
+                onConvertToText={
+                  onConvertVoiceToText
+                    ? (transcript) => onConvertVoiceToText(attachment.id, transcript)
+                    : undefined
+                }
+              >
+                <InlineAudioPreview
+                  name={attachment.name}
+                  voiceDuration={duration}
+                  environmentId={environmentId}
+                  resource={{
+                    _tag: "attachment",
+                    attachmentId: attachment.id,
+                    fileName: attachment.name,
+                    mimeType: attachment.mimeType,
+                    disposition: "inline",
+                  }}
+                  onOpen={() => onOpen(attachment)}
+                  onRemove={() => onRemove(attachment.id)}
+                />
+              </DraftVoicePreview>
             );
           }
         }

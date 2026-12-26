@@ -19,6 +19,7 @@ import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments"
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { videoMimeType } from "@t3tools/shared/video";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
+import { DraftVoicePreview } from "./chat/DraftVoicePreview";
 import { InlineAudioPreview } from "./files/InlineAudioPreview";
 import { MessageCircleIcon, MousePointerClickIcon, QuoteIcon } from "lucide-react";
 import { createContext, type ReactElement, type ReactNode, use } from "react";
@@ -283,6 +284,7 @@ function FileContextChip(props: {
   record: ComposerFileAttachment;
   upload: AttachmentUploadState | undefined;
   onRemove: (() => void) | undefined;
+  onReplaceWithText: ((transcript: string) => void) | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -300,12 +302,13 @@ function FileContextChip(props: {
   const duration = voiceMessageDuration(record);
   const displayName = duration === null ? record.name : messages(msg("Voice"));
   if (duration !== null && !needsReattach && props.upload?.status !== "failed") {
-    return (
+    const voiceEnvironmentId = record.uploadEnvironmentId ?? actions.environmentId ?? null;
+    const preview = (
       <InlineAudioPreview
         name={record.name}
         voiceDuration={duration}
         file={record.file}
-        environmentId={record.uploadEnvironmentId ?? actions.environmentId ?? undefined}
+        environmentId={voiceEnvironmentId ?? undefined}
         resource={
           !record.file && record.uploadedAttachmentId
             ? {
@@ -320,6 +323,20 @@ function FileContextChip(props: {
         onOpen={() => actions.openFile(record.id)}
         onRemove={props.onRemove}
       />
+    );
+    if (!props.onRemove) return preview;
+    return (
+      <DraftVoicePreview
+        environmentId={voiceEnvironmentId}
+        cacheId={record.uploadedAttachmentId ?? `draft:${record.id}`}
+        name={record.name}
+        mimeType={record.mimeType}
+        file={record.file}
+        uploadedAttachmentId={record.uploadedAttachmentId}
+        onConvertToText={props.onReplaceWithText}
+      >
+        {preview}
+      </DraftVoicePreview>
     );
   }
   return (
@@ -589,6 +606,7 @@ function UnresolvedContextChip(props: { label: string }) {
 interface ComposerContextRenderContext {
   label: string;
   onRemove: (() => void) | undefined;
+  onReplaceWithText: ((transcript: string) => void) | undefined;
 }
 
 const composerContextPresentationRegistry = createContextPresentationRegistry<
@@ -638,6 +656,7 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
             record={entry.record}
             upload={entry.upload}
             onRemove={context.onRemove}
+            onReplaceWithText={context.onReplaceWithText}
           />
         ) : (
           <UnresolvedContextChip label={context.label} />
@@ -710,6 +729,7 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
 
 export function ComposerContextReferenceChip(props: {
   onRemove?: () => void;
+  onReplaceWithText?: (transcript: string) => void;
   kind: string;
   contextId: string;
   label: string;
@@ -718,5 +738,6 @@ export function ComposerContextReferenceChip(props: {
   return composerContextPresentationRegistry.render(props.kind, records.get(props.contextId), {
     label: props.label,
     onRemove: props.onRemove,
+    onReplaceWithText: props.onReplaceWithText,
   });
 }

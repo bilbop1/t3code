@@ -1,4 +1,11 @@
-import { LoaderCircleIcon, PauseIcon, PlayIcon, XIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  FileTextIcon,
+  LoaderCircleIcon,
+  PauseIcon,
+  PlayIcon,
+  TriangleAlertIcon,
+  XIcon,
+} from "lucide-react";
 import { useGT } from "gt-react";
 import { createContext, useContext, useRef, useState } from "react";
 import { audioMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
@@ -9,6 +16,8 @@ import { middleTruncateAttachmentName } from "../composerInlineChip";
 import { cn } from "~/lib/utils";
 import { waveformBars } from "./voiceWaveform";
 import { Spinner } from "../ui/spinner";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { DraftVoiceConvertContext, DraftVoiceWheel } from "../chat/DraftVoicePreview";
 
 export const AudioPreviewUnmountContext = createContext<((audio: HTMLAudioElement) => void) | null>(
   null,
@@ -124,6 +133,7 @@ function AudioChip(props: AudioPreviewProps) {
   const gt = useGT();
   const audio = useRef<HTMLAudioElement | null>(null);
   const onUnmount = useContext(AudioPreviewUnmountContext);
+  const convertAction = useContext(DraftVoiceConvertContext);
   const [playingSrc, setPlayingSrc] = useState<string | null>(null);
   const playing = playingSrc !== null;
   const src = playingSrc ?? props.src;
@@ -199,19 +209,24 @@ function AudioChip(props: AudioPreviewProps) {
     const position = elapsed >= total && !playing ? 0 : elapsed;
     const bubble = props.variant === "bubble";
     const remove = props.voice.remove;
+    const convertToText = convertAction?.onConvertClick;
+    const convertingToText = convertAction?.converting ?? false;
     const bars = props.voice.peaks;
     const Control = props.failed ? TriangleAlertIcon : playing ? PauseIcon : PlayIcon;
     return (
       <span
         dir="ltr"
-        onMouseDown={remove ? (event) => event.stopPropagation() : undefined}
+        onMouseDown={remove || convertToText ? (event) => event.stopPropagation() : undefined}
         className={cn(
-          "inline-flex max-w-full items-center gap-2.5 rounded-full align-middle font-medium select-none",
+          "inline-flex max-w-full items-center gap-2 rounded-full align-middle font-medium select-none",
           bubble
-            ? "w-60 bg-message-action py-2 pr-4 pl-2 text-message-action-foreground"
+            ? "w-60 gap-2.5 bg-message-action py-2 pr-4 pl-2 text-message-action-foreground"
             : remove
-              ? "mx-1 w-60 bg-info/10 py-1 pr-1.5 pl-1 text-info-foreground"
-              : "w-full min-w-48 max-w-72",
+              ? cn(
+                  "mx-1 bg-info/10 py-1 pr-1.5 pl-1 text-info-foreground",
+                  convertToText ? "w-64" : "w-60",
+                )
+              : "w-full min-w-48 max-w-72 gap-2.5",
         )}
       >
         {player}
@@ -292,6 +307,26 @@ function AudioChip(props: AudioPreviewProps) {
         >
           {props.failed ? gt`Unavailable` : audioTime(Math.max(1, Math.round(total - position)))}
         </button>
+        {convertToText && (
+          <SharedTooltipTrigger
+            render={
+              <button
+                type="button"
+                disabled={convertingToText}
+                aria-label={convertingToText ? gt`Transcribing…` : gt`Convert to text`}
+                className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:bg-info/15 active:scale-90 disabled:cursor-default"
+                onClick={convertToText}
+              />
+            }
+            label={convertingToText ? gt`Transcribing…` : gt`Convert to text`}
+          >
+            {convertingToText ? (
+              <DraftVoiceWheel mode="loading" size="sm" />
+            ) : (
+              <FileTextIcon className="size-3.5" aria-hidden />
+            )}
+          </SharedTooltipTrigger>
+        )}
         {remove && (
           <button
             type="button"

@@ -67,6 +67,7 @@ import {
   parseSideChatCommand,
   replaceTextRange,
 } from "@t3tools/shared/composerTrigger";
+import { appendDraftVoiceTranscript } from "@t3tools/client-runtime/voice-input";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
 import { trimMessageText } from "@t3tools/shared/model";
@@ -2048,6 +2049,16 @@ export const Composer = memo(function Composer(props: {
                 // The native editor holds its own text, so it takes the draft without that chip.
                 const text = readComposerDraft(draftKey).text;
                 if (text !== draftRef.current) replaceDraft(text);
+              }}
+              onConvertVoiceToText={(id, transcript) => {
+                const nextText = appendDraftVoiceTranscript(draftRef.current, transcript);
+                if (nextText !== draftRef.current) replaceDraft(nextText);
+                removeDraftAttachment(draftKey, environmentId, id);
+              }}
+              onConvertQueuedVoiceToText={(id, transcript) => {
+                const nextText = appendDraftVoiceTranscript(draftRef.current, transcript);
+                if (nextText !== draftRef.current) replaceDraft(nextText);
+                removeQueuedRunEditAttachment(props.threadRef, id);
               }}
               onPreview={(id) => {
                 if (editable) void previewDraftAttachments(attachments, id);
