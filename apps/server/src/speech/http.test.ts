@@ -1,4 +1,4 @@
-import { encodeSpeechPcmRequest } from "@t3tools/shared/speech";
+import { encodeSpeechPcmRequest, encodeSpeechWav } from "@t3tools/shared/speech";
 // oxlint-disable effecttsgo/global-fetch-in-effect -- real HTTP streaming boundary test.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -30,6 +30,7 @@ import {
   type EnvironmentSpeechModel,
 } from "@t3tools/contracts/speech";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
 import * as Redacted from "effect/Redacted";
@@ -46,6 +47,7 @@ import type * as NetAddress from "effect/net/NetAddress";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
+import { createAttachmentId } from "../attachmentStore.ts";
 import * as SpeechCleanupTagger from "./cleanup/CleanupTagger.ts";
 import * as SpeechModelStore from "./SpeechModelStore.ts";
 import * as SpeechService from "./SpeechService.ts";
@@ -154,7 +156,9 @@ const makeSpeechService = (overrides: Partial<SpeechService.SpeechService["Servi
     }),
   );
 
-const serverConfigLayer = ServerConfig.layerTest(process.cwd(), { prefix: "t3-speech-http-" });
+const serverConfigLayer = ServerConfig.layerTest(process.cwd(), { prefix: "t3-speech-http-" }).pipe(
+  Layer.provide(NodeServices.layer),
+);
 const serverSettingsLayer = ServerSettings.ServerSettingsService.layerTest();
 const nodeLayer = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 const sourceControlRegistryLayer = Layer.effect(
@@ -194,6 +198,7 @@ const makeVoiceRoutes = (options: {
   readonly streams?: Partial<SpeechSynthesisStreams.SpeechSynthesisStreams["Service"]>;
   readonly speech?: Partial<SpeechService.SpeechService["Service"]>;
   readonly speechLayer?: Layer.Layer<SpeechService.SpeechService>;
+  readonly configLayer?: Layer.Layer<ServerConfig.ServerConfig>;
 }) => {
   const cloudLayer = makeCloudSpeech(options.cloud);
   return HttpApiBuilder.layer(HttpApi.make("environment").add(EnvironmentVoiceHttpApi)).pipe(
@@ -210,6 +215,7 @@ const makeVoiceRoutes = (options: {
     Layer.provide(makeSpeechSynthesisStreams(options.streams)),
     Layer.provide(options.speechLayer ?? makeSpeechService(options.speech)),
     Layer.provide(options.auth),
+    Layer.provide(options.configLayer ?? serverConfigLayer),
     Layer.provide(baseDependencies),
   );
 };
@@ -741,4 +747,86 @@ effectIt.effect(
         "The environment failed to answer this request (internal_error).",
       );
     }),
+);
+
+effectIt.effect(
+  "transcribes stored audio attachments with durable caching and typed error responses",
+  () =>
+    Effect.gen(function* () {
+      let modelMissing = false;
+      const transcribe = vi.fn(() =>
+        modelMissing
+          ? Effect.fail(new SpeechService.SpeechModelNotFoundError({ modelId: "default" }))
+          : Effect.succeed("inline voice note transcript"),
+      );
+      const context = yield* Layer.build(NodeServices.layer);
+      const fs = yield* FileSystem.FileSystem.pipe(Effect.provide(context));
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-voice-http-attach-" });
+      const testConfigLayer = ServerConfig.layerTest(process.cwd(), baseDir).pipe(
+        Layer.provide(NodeServices.layer),
+      );
+      const config = yield* ServerConfig.ServerConfig.pipe(Effect.provide(testConfigLayer));
+      const { handler, dispose } = HttpRouter.toWebHandler(
+        makeVoiceRoutes({
+          auth: principal(AuthOrchestrationOperateScope),
+          speech: { transcribe },
+          configLayer: Layer.succeed(ServerConfig.ServerConfig, config),
+        }).pipe(Layer.provide(NodeServices.layer), Layer.provide(HttpServer.layerServices)),
+        { disableLogger: true },
+      );
+      yield* Effect.addFinalizer(() => Effect.promise(dispose));
+
+      const attachmentId = createAttachmentId("thread-http-voice", ".wav")!;
+      yield* fs.makeDirectory(config.attachmentsDir, { recursive: true });
+      yield* fs.writeFile(
+        `${config.attachmentsDir}/${attachmentId}.wav`,
+        encodeSpeechWav(new Float32Array([0.25, -0.25])),
+      );
+
+      const post = (id: string) =>
+        Effect.promise(() =>
+          handler(
+            new Request("http://localhost/api/voice/transcribe-attachment", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ attachmentId: id }),
+            }),
+            context,
+          ),
+        );
+
+      const missingAttachment = yield* post(createAttachmentId("thread-none", ".wav")!);
+      expect(missingAttachment.status).toBe(404);
+      expect(yield* Effect.promise(() => missingAttachment.json())).toMatchObject({
+        code: "not_found",
+        reason: "attachment_not_found",
+      });
+
+      modelMissing = true;
+      const missingModel = yield* post(attachmentId);
+      const missingModelBody = yield* Effect.promise(() => missingModel.json());
+      expect({ status: missingModel.status, body: missingModelBody }).toMatchObject({
+        status: 400,
+        body: {
+          code: "invalid_request",
+          reason: "speech_model_missing",
+        },
+      });
+
+      modelMissing = false;
+      const ok = yield* post(attachmentId);
+      expect(ok.status).toBe(200);
+      expect(yield* Effect.promise(() => ok.json())).toEqual({
+        text: "inline voice note transcript",
+      });
+      expect(transcribe).toHaveBeenCalledTimes(2);
+
+      // Second request hits disk cache without re-invoking SpeechService.
+      const cached = yield* post(attachmentId);
+      expect(cached.status).toBe(200);
+      expect(yield* Effect.promise(() => cached.json())).toEqual({
+        text: "inline voice note transcript",
+      });
+      expect(transcribe).toHaveBeenCalledTimes(2);
+    }).pipe(Effect.scoped),
 );

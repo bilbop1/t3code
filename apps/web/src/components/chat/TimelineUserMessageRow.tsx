@@ -30,7 +30,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
-import { memo, use, useState, type ReactNode } from "react";
+import { Fragment, memo, use, useState, type ReactNode } from "react";
 import {
   createMessageAttachmentPreviewProjector,
   selectMessageImageResources,
@@ -72,6 +72,7 @@ import {
 } from "./SnapShotAttachmentDetails";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
 import { MessageCopyButton } from "./MessageCopyButton";
+import { VoiceMessageTranscript } from "./VoiceMessageTranscript";
 import { promptLinkFor } from "../promptLinks/copyPromptLink";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { formatBytes } from "../../lib/formatBytes";
@@ -1238,27 +1239,47 @@ function UserTimelineRow({
               {!mediaAboveText && mediaBlock}
               {userAudio.length > 0 ? (
                 <div className={cn("flex max-w-full flex-col gap-1", !audioOnly && "mb-2")}>
-                  {userAudio.map((file) => (
-                    <InlineAudioPreview
-                      key={file.id}
-                      name={file.name}
-                      voiceDuration={voiceMessageDuration(file)}
-                      variant={audioOnly ? "bubble" : "chip"}
-                      environmentId={ctx.activeThreadEnvironmentId}
-                      resource={
-                        file.downloadable === false
-                          ? undefined
-                          : {
-                              _tag: "attachment",
-                              attachmentId: file.id,
-                              fileName: file.name,
-                              mimeType: file.mimeType,
-                              disposition: "inline",
-                            }
-                      }
-                      onOpen={file.downloadable === false ? undefined : () => ctx.onFileOpen(file)}
-                    />
-                  ))}
+                  {userAudio.map((file) => {
+                    const voiceDuration = voiceMessageDuration(file);
+                    const preview = (
+                      <InlineAudioPreview
+                        name={file.name}
+                        voiceDuration={voiceDuration}
+                        variant={audioOnly ? "bubble" : "chip"}
+                        environmentId={ctx.activeThreadEnvironmentId}
+                        resource={
+                          file.downloadable === false
+                            ? undefined
+                            : {
+                                _tag: "attachment",
+                                attachmentId: file.id,
+                                fileName: file.name,
+                                mimeType: file.mimeType,
+                                disposition: "inline",
+                              }
+                        }
+                        onOpen={
+                          file.downloadable === false ? undefined : () => ctx.onFileOpen(file)
+                        }
+                      />
+                    );
+                    if (voiceDuration === null || file.downloadable === false) {
+                      return <Fragment key={file.id}>{preview}</Fragment>;
+                    }
+                    return (
+                      <div
+                        key={file.id}
+                        className={cn("flex max-w-full flex-col gap-1", audioOnly && "items-end")}
+                      >
+                        {preview}
+                        <VoiceMessageTranscript
+                          environmentId={ctx.activeThreadEnvironmentId}
+                          attachmentId={file.id}
+                          standalone={audioOnly}
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               ) : null}
               {fileCardsOnly ? (

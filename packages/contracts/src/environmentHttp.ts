@@ -91,6 +91,7 @@ import {
   OpenRouterSignInStatus,
   OpenRouterSignInStatusRequest,
   EnvironmentSpeechAccelerationRequest,
+  EnvironmentSpeechAttachmentTranscriptionRequest,
   EnvironmentSpeechModelLinkRequest,
   EnvironmentSpeechModelRequest,
   EnvironmentSpeechModelDownload,
@@ -148,6 +149,7 @@ export const EnvironmentRequestInvalidReason = Schema.Literals([
   "thread_transcript_too_large",
   "invalid_audio",
   "speech_unavailable",
+  "speech_model_missing",
   "speech_busy",
   "speech_model_unmatched",
   "session_key_required",
@@ -297,7 +299,10 @@ export class EnvironmentInternalError extends Schema.TaggedError<EnvironmentInte
   }
 }
 
-export const EnvironmentResourceNotFoundReason = Schema.Literals(["thread_not_found"]);
+export const EnvironmentResourceNotFoundReason = Schema.Literals([
+  "thread_not_found",
+  "attachment_not_found",
+]);
 export type EnvironmentResourceNotFoundReason = typeof EnvironmentResourceNotFoundReason.Type;
 
 export class EnvironmentResourceNotFoundError extends Schema.TaggedError<EnvironmentResourceNotFoundError>()(
@@ -1106,6 +1111,18 @@ export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
     })
       .middleware(EnvironmentVoiceBodyLimit)
       .middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("transcribeAttachment", "/api/voice/transcribe-attachment", {
+      headers: OptionalBearerHeaders,
+      payload: EnvironmentSpeechAttachmentTranscriptionRequest,
+      success: EnvironmentSpeechTranscriptionResult,
+      error: [
+        ...EnvironmentScopedOperationErrors,
+        EnvironmentRequestInvalidError,
+        EnvironmentResourceNotFoundError,
+      ],
+    }).middleware(EnvironmentAuthenticatedAuth),
   )
   .add(
     HttpApiEndpoint.post("postProcess", "/api/voice/post-process", {

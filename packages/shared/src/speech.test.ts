@@ -11,8 +11,10 @@ import {
   voiceMessageDuration,
   recommendSpeechModels,
   decodeSpeechPcmRequest,
+  decodeSpeechWavPcm16,
   encodeSpeechPcm16,
   encodeSpeechPcmRequest,
+  encodeSpeechWav,
   resolveSpeechVocabulary,
 } from "./speech.ts";
 
@@ -255,4 +257,12 @@ it("marks compressed dictation separately from both PCM encodings", () => {
   expect(new DataView(body.buffer).getUint32(0, true)).toBe(0x4000_0000 + metadataBytes);
   expect(body.subarray(4 + metadataBytes)).toEqual(bytes);
   expect(() => decodeSpeechPcmRequest(body)).toThrow();
+});
+
+it("decodes 16 kHz mono WAV attachments without copying and rejects non-WAV bytes", () => {
+  const wav = encodeSpeechWav(new Float32Array([0.5, -0.5, 0.25, -0.25]));
+  const decoded = decodeSpeechWavPcm16(wav);
+  expect(decoded).not.toBeNull();
+  expect(decoded).toEqual(wav.subarray(44));
+  expect(decodeSpeechWavPcm16(new TextEncoder().encode("not a wav"))).toBeNull();
 });

@@ -29,8 +29,10 @@ import {
   annotateEnvironmentRequest,
   failEnvironmentInternal,
   failEnvironmentInvalidRequest,
+  failEnvironmentNotFound,
   requireEnvironmentScope,
 } from "../auth/http.ts";
+import * as AttachmentTranscription from "./AttachmentTranscription.ts";
 import * as SpeechPostProcessing from "./postProcessing.ts";
 import * as CloudSpeech from "./CloudSpeech.ts";
 import * as OpenRouterSignIn from "./OpenRouterSignIn.ts";
@@ -186,6 +188,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
           }),
         );
     const postProcessing = yield* SpeechPostProcessing.SpeechPostProcessing;
+    const attachmentTranscription = yield* AttachmentTranscription.AttachmentTranscription;
     const guard = Effect.fnUntraced(function* (
       endpoint: string,
       scope: AuthEnvironmentScope = AuthOrchestrationOperateScope,
@@ -519,6 +522,29 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
         }),
       )
       .handle(
+        "transcribeAttachment",
+        Effect.fn("environment.voice.transcribeAttachment")(function* (args) {
+          yield* guard(args.endpoint.identifier);
+          return yield* attachmentTranscription.transcribe(args.payload).pipe(
+            Effect.catchTags({
+              AttachmentTranscriptionNotFoundError: () =>
+                failEnvironmentNotFound("attachment_not_found"),
+              AttachmentTranscriptionInvalidAudioError: () =>
+                failEnvironmentInvalidRequest("invalid_audio"),
+              SpeechInvalidAudioError: () => failEnvironmentInvalidRequest("invalid_audio"),
+              SpeechUnsupportedPlatformError: () =>
+                failEnvironmentInvalidRequest("speech_unavailable"),
+              SpeechBusyError: () => failEnvironmentInvalidRequest("speech_busy"),
+              SpeechDownloadCancelledError: () => failEnvironmentInvalidRequest("speech_busy"),
+              SpeechModelNotFoundError: () => failEnvironmentInvalidRequest("speech_model_missing"),
+              SpeechModelUnmatchedError: () =>
+                failEnvironmentInvalidRequest("speech_model_unmatched"),
+              SpeechOperationError: (error) => failEnvironmentInternal("internal_error", error),
+            }),
+          );
+        }),
+      )
+      .handle(
         "postProcess",
         Effect.fn("environment.voice.postProcess")(function* (args) {
           yield* guard(args.endpoint.identifier);
@@ -536,4 +562,8 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
         }),
       );
   }),
-).pipe(Layer.provide(bodyLimit), Layer.provide(SpeechPostProcessing.layer));
+).pipe(
+  Layer.provide(bodyLimit),
+  Layer.provide(SpeechPostProcessing.layer),
+  Layer.provide(AttachmentTranscription.layer),
+);

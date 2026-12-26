@@ -25,6 +25,7 @@ import {
   releaseAudioSession,
 } from "../../lib/audioSession";
 import { usePlaybackAudioPlayer } from "../voice-input/usePlaybackAudioPlayer";
+import { VoiceAttachmentTranscript } from "./VoiceAttachmentTranscript";
 
 type PreviewProps = {
   readonly source: FilePreviewSource;
@@ -407,15 +408,34 @@ export function ThreadInlineFilePreview(props: PreviewProps) {
         onPlaybackActivityChange={onPlaybackActivityChange}
       />
     ) : null;
+  const transcriptTarget =
+    !props.draft &&
+    "environmentId" in props.source &&
+    props.source.environmentId &&
+    "resource" in props.source &&
+    props.source.resource?._tag === "attachment"
+      ? {
+          environmentId: props.source.environmentId,
+          attachmentId: props.source.resource.attachmentId,
+        }
+      : null;
   if (props.voiceDuration != null) {
+    const voiceBubble = player ?? (
+      <VoiceMessage
+        duration={props.voiceDuration}
+        onOpen={props.onOpen}
+        onLongPress={props.onLongPress}
+      />
+    );
+    if (!transcriptTarget) return voiceBubble;
     return (
-      player ?? (
-        <VoiceMessage
-          duration={props.voiceDuration}
-          onOpen={props.onOpen}
-          onLongPress={props.onLongPress}
+      <View className="items-end">
+        {voiceBubble}
+        <VoiceAttachmentTranscript
+          environmentId={transcriptTarget.environmentId}
+          attachmentId={transcriptTarget.attachmentId}
         />
-      )
+      </View>
     );
   }
   return (

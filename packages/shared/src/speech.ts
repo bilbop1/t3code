@@ -254,6 +254,80 @@ export function encodeSpeechWav(samples: Float32Array | { readonly s16le: Uint8A
   return new Uint8Array(buffer);
 }
 
+/** Extracts 16 kHz mono PCM16 bytes from a PCM16 RIFF/WAVE file, resampling if needed. */
+export function decodeSpeechWavPcm16(wav: Uint8Array): Uint8Array | null {
+  if (wav.byteLength < 44) return null;
+  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  if (view.getUint32(0, false) !== WAV_TAG_RIFF || view.getUint32(8, false) !== WAV_TAG_WAVE) {
+    return null;
+  }
+  let audioFormat: number | undefined;
+  let numChannels: number | undefined;
+  let sampleRate: number | undefined;
+  let bitsPerSample: number | undefined;
+  let dataStart: number | undefined;
+  let dataLength: number | undefined;
+  let offset = 12;
+  while (offset + 8 <= wav.byteLength) {
+    const tag = view.getUint32(offset, false);
+    const size = view.getUint32(offset + 4, true);
+    const payloadStart = offset + 8;
+    const payloadEnd = Math.min(wav.byteLength, payloadStart + size);
+    if (tag === WAV_TAG_FMT && payloadEnd - payloadStart >= 16) {
+      audioFormat = view.getUint16(payloadStart, true);
+      numChannels = view.getUint16(payloadStart + 2, true);
+      sampleRate = view.getUint32(payloadStart + 4, true);
+      bitsPerSample = view.getUint16(payloadStart + 14, true);
+    } else if (tag === WAV_TAG_DATA) {
+      dataStart = payloadStart;
+      dataLength = payloadEnd - payloadStart;
+      break;
+    }
+    offset = payloadStart + size + (size % 2);
+  }
+  if (
+    audioFormat !== 1 ||
+    numChannels === undefined ||
+    numChannels < 1 ||
+    numChannels > 8 ||
+    sampleRate === undefined ||
+    sampleRate < 8_000 ||
+    sampleRate > 192_000 ||
+    bitsPerSample !== 16 ||
+    dataStart === undefined ||
+    dataLength === undefined
+  ) {
+    return null;
+  }
+  const frameBytes = numChannels * 2;
+  const frameCount = Math.floor(dataLength / frameBytes);
+  if (frameCount <= 0) return null;
+  const usableBytes = frameCount * frameBytes;
+  if (numChannels === 1 && sampleRate === 16_000) {
+    return wav.subarray(dataStart, dataStart + usableBytes);
+  }
+  const mono = new Float32Array(frameCount);
+  for (let i = 0; i < frameCount; i++) {
+    let sum = 0;
+    for (let ch = 0; ch < numChannels; ch++) {
+      sum += view.getInt16(dataStart + i * frameBytes + ch * 2, true) / 32768;
+    }
+    mono[i] = sum / numChannels;
+  }
+  if (sampleRate === 16_000) return encodeSpeechPcm16(mono);
+  const targetLength = Math.max(1, Math.round((frameCount * 16_000) / sampleRate));
+  const resampled = new Float32Array(targetLength);
+  const ratio = sampleRate / 16_000;
+  for (let i = 0; i < targetLength; i++) {
+    const position = i * ratio;
+    const left = Math.min(frameCount - 1, Math.floor(position));
+    const right = Math.min(frameCount - 1, left + 1);
+    const frac = position - left;
+    resampled[i] = mono[left]! * (1 - frac) + mono[right]! * frac;
+  }
+  return encodeSpeechPcm16(resampled);
+}
+
 export function voiceM4aMode(capabilities: object | undefined) {
   const mode = capabilities && "voiceM4a" in capabilities ? capabilities.voiceM4a : undefined;
   return mode === "decode" || mode === "passthrough" ? mode : undefined;

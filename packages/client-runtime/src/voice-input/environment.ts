@@ -351,6 +351,24 @@ export const transcribeEnvironmentPcm = (
       }),
   });
 
+export const transcribeVoiceAttachment = (
+  prepared: PreparedConnection,
+  attachmentId: string,
+  options?: SpeechTranscriptionOptions,
+) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.transcribeAttachment(),
+    timeoutMs: INFERENCE_OR_DOWNLOAD_TIMEOUT_MS,
+    run: ({ client, headers }) =>
+      client.transcribeAttachment({
+        headers,
+        payload: { attachmentId, ...(options ? { options } : {}) },
+      }),
+  });
+
 /** Sends the transcript and draft context to a provider on `prepared`; a separate opt-in. */
 export const postProcessEnvironmentTranscript = (
   prepared: PreparedConnection,

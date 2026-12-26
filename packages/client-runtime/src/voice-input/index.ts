@@ -36,9 +36,17 @@ export {
   prewarmEnvironmentSpeech,
   unloadEnvironmentSpeechModel,
   transcribeEnvironmentPcm,
+  transcribeVoiceAttachment,
   updateEnvironmentSpeechAcceleration,
   updateEnvironmentSpeechModelUnloadTimeout,
 } from "./environment.ts";
+export {
+  describeVoiceAttachmentTranscriptionError,
+  getCachedVoiceAttachmentTranscript,
+  loadVoiceAttachmentTranscript,
+  type VoiceAttachmentTranscriptionFailure,
+  type VoiceAttachmentTranscriptionFailureKind,
+} from "./attachmentTranscript.ts";
 export {
   activeAudioChoice,
   AudioChoice,

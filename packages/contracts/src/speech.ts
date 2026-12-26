@@ -376,6 +376,13 @@ export const DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS: SpeechTranscriptionOptions = 
   speechRemoveFillerWords: true,
   speechSilenceFiltering: true,
 };
+
+export const EnvironmentSpeechAttachmentTranscriptionRequest = Schema.Struct({
+  attachmentId: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
+  options: Schema.optionalKey(SpeechTranscriptionOptions),
+});
+export type EnvironmentSpeechAttachmentTranscriptionRequest =
+  typeof EnvironmentSpeechAttachmentTranscriptionRequest.Type;
 // Fits the largest valid options in a stream start frame, with every spelling JSON-escaped.
 export const SPEECH_MAX_OPTIONS_BYTES = 300_000;
 

@@ -24,6 +24,7 @@ import { MediaMenu, shareMediaUrl } from "../files/FilePreviews.tsx";
 import { openAttachment } from "../files/openAttachment.ts";
 import { VideoFilePreview } from "../files/VideoFilePreview.tsx";
 import { VoiceMessage } from "./AttachmentStrip.tsx";
+import { VoiceAttachmentTranscript } from "./VoiceAttachmentTranscript.tsx";
 import { cachedImageDimensions, displaySize, rememberImageDimensions } from "./ViewedImages.tsx";
 
 // apps/mobile's UserMessageMedia: a 320 pt collage, 20 pt corners and hairline gaps.
@@ -299,9 +300,16 @@ export function AttachmentFileCard(props: {
   const duration = voiceMessageDuration(attachment);
   if (duration !== null) {
     return (
-      <Pressable onPress={() => open(attachment)} layout={{ alignSelf: "flex-start" }}>
-        <VoiceMessage duration={duration} />
-      </Pressable>
+      <View layout={{ alignItems: "flex-end" }}>
+        <Pressable onPress={() => open(attachment)} layout={{ alignSelf: "flex-end" }}>
+          <VoiceMessage duration={duration} />
+        </Pressable>
+        <VoiceAttachmentTranscript
+          environmentId={props.threadRef.environmentId}
+          attachmentId={attachment.id}
+          maxWidth={props.maxWidth}
+        />
+      </View>
     );
   }
   const extension = attachment.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toUpperCase();
