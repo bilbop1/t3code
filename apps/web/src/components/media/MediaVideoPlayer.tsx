@@ -29,6 +29,9 @@ interface MediaVideoPlayerProps {
   readonly stateClassName?: string | undefined;
   readonly style?: CSSProperties | undefined;
   readonly copyMarkdown?: string | undefined;
+  readonly onNaturalDimensions?:
+    | ((dimensions: { readonly width: number; readonly height: number }) => void)
+    | undefined;
   readonly onRetry?: (() => Promise<unknown>) | undefined;
   readonly actionsSource?: MediaActionSource | undefined;
 }
@@ -51,6 +54,7 @@ export function MediaVideoPlayer({
   stateClassName,
   style,
   copyMarkdown,
+  onNaturalDimensions,
   onRetry,
   actionsSource,
 }: MediaVideoPlayerProps) {
@@ -192,12 +196,15 @@ export function MediaVideoPlayer({
           )}
           style={style}
           onLoadedMetadata={(event) => {
-            prepareVideoFirstFrame(event.currentTarget);
-            if (Number.isFinite(event.currentTarget.duration))
-              onDuration?.(event.currentTarget.duration);
+            const video = event.currentTarget;
+            prepareVideoFirstFrame(video);
+            if (video.videoWidth > 0 && video.videoHeight > 0) {
+              onNaturalDimensions?.({ width: video.videoWidth, height: video.videoHeight });
+            }
+            if (Number.isFinite(video.duration)) onDuration?.(video.duration);
             // A browser can hold back the autoplay attribute, as in a tab opened in the background.
             // A refusal leaves the controls, so the user can press play.
-            if (autoPlay && !onOpen) void event.currentTarget.play().catch(() => undefined);
+            if (autoPlay && !onOpen) void video.play().catch(() => undefined);
             if (sourceRevision !== null) setPlaybackSource({ src, revision: sourceRevision });
           }}
           onPlay={() => {

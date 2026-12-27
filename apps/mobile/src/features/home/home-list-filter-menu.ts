@@ -1,3 +1,4 @@
+import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
@@ -6,7 +7,6 @@ import * as Order from "effect/Order";
 
 import { mSource, msg } from "gt-react-native";
 
-import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import type { MessageResolver } from "../../i18n/messages";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
@@ -14,7 +14,7 @@ import type { WorkspaceEnvironment } from "../../state/workspaceModel";
 export interface HomeListFilterMenuEnvironment {
   readonly environmentId: EnvironmentId;
   readonly label: string;
-  readonly icon: (typeof ENVIRONMENT_MACHINE_SYMBOLS)[EnvironmentMachineKind];
+  readonly icon: (typeof MACHINE_SYMBOLS)[EnvironmentMachineKind];
 }
 
 export function homeListFilterEnvironments(
@@ -28,9 +28,7 @@ export function homeListFilterEnvironments(
         .map((environment) => ({
           environmentId: environment.environmentId,
           label: environment.environmentLabel,
-          icon: ENVIRONMENT_MACHINE_SYMBOLS[
-            machineByEnvironmentId.get(environment.environmentId) ?? "server"
-          ],
+          icon: MACHINE_SYMBOLS[machineByEnvironmentId.get(environment.environmentId) ?? "server"],
           connectionState: environment.connectionState,
           isPinned: environment.isPinned,
         })),

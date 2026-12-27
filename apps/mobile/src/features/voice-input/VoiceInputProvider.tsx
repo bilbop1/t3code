@@ -20,6 +20,7 @@ import {
 } from "../../lib/microphonePriority";
 import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
+import { isRawAudioChoiceEnabled } from "../../persistence/mobile-preferences";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
 import {
@@ -85,9 +86,7 @@ export const localVoiceTranscriberAtom = makePermissionStatusAtom<
 
 export const rawAudioChoiceAtom = Atom.make((get) => {
   const preferences = get(mobilePreferencesAtom);
-  return AsyncResult.isSuccess(preferences) && preferences.value.dictationEnabled !== false
-    ? preferences.value.rawAudioEnabled
-    : false;
+  return AsyncResult.isSuccess(preferences) && isRawAudioChoiceEnabled(preferences.value);
 });
 
 const dictationEnabledAtom = Atom.make((get) => {
@@ -172,7 +171,7 @@ export const voiceInputAtom = Atom.make((get) => {
     recorder,
     recordingDurationMillis: () => recorder.getStatus()?.durationMillis,
     canStart: (rawAudio) =>
-      rawAudio ? registry.get(rawAudioChoiceAtom) === true : registry.get(voiceInputAvailableAtom),
+      rawAudio ? registry.get(rawAudioChoiceAtom) : registry.get(voiceInputAvailableAtom),
     getTranscriber: () => {
       const route = registry.get(voiceRouteAtom);
       if (route) return route.transcriber;
