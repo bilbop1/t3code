@@ -2,12 +2,22 @@
 
 This unofficial source fork is based on T3 Code. T3 Tools, Inc. does not sponsor, endorse or maintain it. The [MIT license](../LICENSE) covers the code. The [trademark policy](../TRADEMARK.md) applies separately. Replace upstream branding before distributing any build.
 
-| Pick a feature                       | Where to look                                                            | What changes                                                                                             |
-| ------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| **Needs You OLED liquid-glass dock** | Web and desktop sidebar, above the footer. Top of the mobile thread list | See decisions by project, play their videos in place, open a destination or snooze a card for two hours. |
-| **Thread group folders**             | Sidebar on web, desktop and mobile → a group's menu                      | File groups under folders and sort both by recent activity, name or hand.                                |
-| **ShuffleSnap Intent Atlas**         | Web and desktop sidebar → Intent Atlas                                   | Find a request by its wording, inspect the original message and jump back to the thread.                 |
-| **Mobile project filter icons**      | Android → Home or thread sidebar → Project                               | Recognize a workspace by the same icon used in the thread list.                                          |
+| Pick a feature                                      | Where to look                                                            | What changes                                                                                                                 |
+| --------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Needs You OLED liquid-glass dock**                | Web and desktop sidebar, above the footer. Top of the mobile thread list | See decisions by project, play their videos in place, open a destination or snooze a card for two hours.                     |
+| **Thread group folders**                            | Sidebar on web, desktop and mobile → a group's menu                      | File groups under folders and sort both by recent activity, name or hand.                                                    |
+| **ShuffleSnap Intent Atlas**                        | Web and desktop sidebar → Intent Atlas                                   | Find a request by its wording, inspect the original message and jump back to the thread.                                     |
+| **Mobile project filter icons**                     | Android → Home or thread sidebar → Project                               | Recognize a workspace by the same icon used in the thread list.                                                              |
+| **Inline voice `Show text` toggle**                 | Beneath sent voice messages on web, desktop and mobile                   | Reveal durable cached transcripts on click via local Parakeet GGUF (5 ms cached re-reads).                                   |
+| **Draft `Hover to transcribe` + `Convert to text`** | Composer drafted voice chips (desktop/web + mobile `Convert to text`)    | 500 ms spring-eased dwell wheel opens a scrollable `240px` transcript popover; 1-click converts straight into composer text. |
+
+## Recommended local speech setup (Parakeet replacing Whisper)
+
+For English voice messages, `Show text`, and `Hover to transcribe`, this fork recommends **NVIDIA Parakeet Unified EN 0.6B (`parakeet-unified-en-0.6b-Q8_0.gguf`, `~697 MB`) + Silero VAD v6.2 (`silero-vad-v6.2-F32.gguf`, `~1.2 MB`)** over legacy local Whisper models:
+
+- **Built-in engine:** Uses T3 Code's local `transcribe.cpp v0.6.0` runtime (zero cloud API spend, completely offline, lower latency than Whisper).
+- **Model location:** `~/.t3/userdata/speech/models/` (`parakeet-unified-en-0.6b-Q8_0.gguf` + `silero-vad-v6.2-F32.gguf`, listed first under `RECOMMENDED` in `apps/server/scripts/speech-catalog.ts`).
+- **Setup:** Open **Settings → Voice / Speech → Local model** and pick **Parakeet Unified EN 0.6B** (replacing Whisper). Sent and drafted voice transcripts cache locally so repeat hovers and `Show text` opens happen instantaneously.
 
 ## Start with a clean checkout
 

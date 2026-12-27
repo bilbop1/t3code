@@ -867,7 +867,7 @@ export function VoiceScreen() {
           description={m(
             msg("Attach a recording instead of transcribing it when the model supports audio."),
           )}
-          value={rawAudioEnabled === true}
+          value={rawAudioEnabled}
           disabled={!preferencesLoaded}
           onChange={(value) => void saveToggle("rawAudioEnabled", value)}
         />

@@ -128,27 +128,63 @@ function openLayerOutside(
   );
 }
 
+type HoldModifier = "Alt" | "Control" | "Meta" | "Shift";
+
+const HOLD_MODIFIERS: readonly HoldModifier[] = ["Alt", "Control", "Meta", "Shift"];
+
+const CODE_TO_MODIFIER: Record<string, HoldModifier> = {
+  AltLeft: "Alt",
+  AltRight: "Alt",
+  ControlLeft: "Control",
+  ControlRight: "Control",
+  MetaLeft: "Meta",
+  MetaRight: "Meta",
+  ShiftLeft: "Shift",
+  ShiftRight: "Shift",
+};
+
+const KEY_TO_MODIFIER: Record<string, HoldModifier> = {
+  Alt: "Alt",
+  AltGraph: "Alt",
+  Control: "Control",
+  Meta: "Meta",
+  OS: "Meta",
+  Shift: "Shift",
+};
+
 type HoldPress = {
   view: Window;
   generation: number;
   code: string;
-  modifiers: string[];
+  key: string;
+  modifiers: HoldModifier[];
   startedAt: number;
   mode: "auto" | "hold" | "toggle";
   starting: Promise<void>;
   recording: ReturnType<SpeechActions["bindRecording"]>;
+  cleanupDesktopHold: (() => void) | null;
+  watchedFrame: Window | null;
 };
 
 // The held chord outlives the editor that started it: switching threads can unmount that editor.
 let held: HoldPress | null = null;
 let holdGeneration = 0;
 
+function desktopDictationHold() {
+  return typeof window === "undefined" ? undefined : window.desktopBridge?.dictationHold;
+}
+
+function matchesHoldRelease(event: KeyboardEvent, press: HoldPress): boolean {
+  if ((event.code || event.key) === press.code || event.key === press.code) return true;
+  const modifier = CODE_TO_MODIFIER[event.code] ?? KEY_TO_MODIFIER[event.key];
+  return modifier !== undefined && press.modifiers.includes(modifier);
+}
+
 function releaseHold(event: KeyboardEvent | null) {
   const press = held;
   if (!press) return;
   // macOS can omit the letter keyup while Command is held; releasing a chord modifier ends it too.
-  if (event && (event.code || event.key) !== press.code && !press.modifiers.includes(event.key))
-    return;
+  if (event && !matchesHoldRelease(event, press)) return;
   endHold();
   if (shouldFinishDictationOnRelease(press.mode, performance.now() - press.startedAt)) {
     void press.starting.then(() => {
@@ -156,12 +192,73 @@ function releaseHold(event: KeyboardEvent | null) {
     });
   }
 }
+
 const releaseHoldOnBlur = () => releaseHold(null);
 
+function unwatchFrameHold(press: HoldPress) {
+  if (!press.watchedFrame) return;
+  try {
+    press.watchedFrame.removeEventListener("keyup", releaseHold, true);
+    press.watchedFrame.removeEventListener("blur", releaseHoldOnFrameBlur);
+  } catch {}
+  press.watchedFrame = null;
+}
+
+function watchFrameHold(press: HoldPress, frameWindow: Window) {
+  if (press.watchedFrame === frameWindow) return;
+  unwatchFrameHold(press);
+  press.watchedFrame = frameWindow;
+  frameWindow.addEventListener("keyup", releaseHold, true);
+  frameWindow.addEventListener("blur", releaseHoldOnFrameBlur);
+}
+
+function releaseHoldOnFrameBlur() {
+  const press = held;
+  if (!press) return;
+  unwatchFrameHold(press);
+  if (press.view.document.hasFocus()) {
+    const active = press.view.document.activeElement;
+    if (active && active.tagName === "IFRAME") {
+      try {
+        const nextFrame = (active as HTMLIFrameElement).contentWindow;
+        if (nextFrame && nextFrame.document) {
+          watchFrameHold(press, nextFrame);
+          return;
+        }
+      } catch {}
+      releaseHold(null);
+    }
+    return;
+  }
+  releaseHold(null);
+}
+
+function releaseHoldOnWindowBlur() {
+  const press = held;
+  if (!press) return;
+  const active = press.view.document.activeElement;
+  if (active && active.tagName === "IFRAME") {
+    try {
+      const frameWindow = (active as HTMLIFrameElement).contentWindow;
+      // Touching frameWindow.document throws SecurityError for cross-origin iframes.
+      if (frameWindow && frameWindow.document) {
+        watchFrameHold(press, frameWindow);
+        return;
+      }
+    } catch {}
+  }
+  releaseHold(null);
+}
+
 function endHold() {
-  held?.view.removeEventListener("keyup", releaseHold, true);
-  held?.view.removeEventListener("blur", releaseHoldOnBlur);
+  const press = held;
+  if (!press) return;
   held = null;
+  press.view.removeEventListener("keyup", releaseHold, true);
+  press.view.removeEventListener("blur", releaseHoldOnWindowBlur);
+  unwatchFrameHold(press);
+  press.cleanupDesktopHold?.();
+  press.cleanupDesktopHold = null;
 }
 
 // Outside the hook on purpose: the React Compiler inlines a local copy of `held` in the
@@ -177,7 +274,33 @@ function beginHold(press: HoldPress) {
   endHold();
   held = press;
   press.view.addEventListener("keyup", releaseHold, true);
-  press.view.addEventListener("blur", releaseHoldOnBlur);
+  const desktopHold = press.mode === "toggle" ? undefined : desktopDictationHold();
+  if (desktopHold) {
+    const unsubscribe = desktopHold.onRelease((event) => {
+      if (held?.generation === event.generation) releaseHold(null);
+    });
+    press.cleanupDesktopHold = () => {
+      unsubscribe();
+      void desktopHold.stop(press.generation).catch(() => {});
+    };
+    // Electron main observes keyup across webviews, iframes, pop-outs, and OS blur, so renderer
+    // DOM blur (e.g. clicking the side browser pane) must not abort an active hold.
+    void desktopHold
+      .start({
+        generation: press.generation,
+        code: press.code,
+        key: press.key,
+        modifiers: press.modifiers,
+      })
+      .catch(() => {
+        if (held?.generation !== press.generation) return;
+        press.cleanupDesktopHold?.();
+        press.cleanupDesktopHold = null;
+        press.view.addEventListener("blur", releaseHoldOnWindowBlur);
+      });
+    return;
+  }
+  press.view.addEventListener("blur", releaseHoldOnWindowBlur);
 }
 
 export function useDictationShortcut(input: ShortcutInput) {
@@ -263,11 +386,14 @@ export function useDictationShortcut(input: ShortcutInput) {
         view,
         generation: holdGeneration,
         code: event.code || event.key,
-        modifiers: ["Alt", "Control", "Meta", "Shift"].filter((key) => event.getModifierState(key)),
+        key: event.key,
+        modifiers: HOLD_MODIFIERS.filter((modifier) => event.getModifierState(modifier)),
         startedAt: performance.now(),
         mode,
         starting: speech.start(),
         recording: speech.bindRecording(),
+        cleanupDesktopHold: null,
+        watchedFrame: null,
       });
     };
     const relay = (event: KeyboardEvent) => {
@@ -277,7 +403,9 @@ export function useDictationShortcut(input: ShortcutInput) {
     const unsubscribe = subscribeKeys?.({
       keydown: relay,
       keyup: relay,
-      blur: releaseHoldOnBlur,
+      blur: () => {
+        if (!desktopDictationHold()) releaseHoldOnBlur();
+      },
     });
     view.addEventListener("compositionstart", onCompositionStart, true);
     view.addEventListener("compositionend", onCompositionEnd, true);

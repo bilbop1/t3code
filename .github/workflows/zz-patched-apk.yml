@@ -1,0 +1,157 @@
+name: Patched Android APK (fork only)
+
+on:
+  push:
+    branches: [apk-build]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push replaces the run for the commit before it.
+concurrency:
+  group: zz-patched-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository != 'pingdotgg/t3code'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      APP_VARIANT: preview
+      EXPO_NO_GIT_STATUS: "1"
+      NODE_ENV: production
+      T3CODE_MOBILE_UPDATES_ENABLED: "0"
+      # The eas-local-build action's ccache setup: CMake reads the launchers, and
+      # AGP passes Gradle's environment through to it.
+      CCACHE_DIR: /home/runner/.cache/ccache
+      CCACHE_MAXSIZE: 2G
+      # Gradle installs the NDK fresh each run, so key on the compiler's version, not its mtime.
+      CCACHE_COMPILERCHECK: "%compiler% -v"
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/emulator /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
+      # .repos is 223 MB of read-only reference code no build reads.
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            args:
+              - --filter=@t3tools/mobile...
+      - name: Expose pnpm
+        run: |
+          pnpm_version="$(node --print "require('./package.json').packageManager.split('@').pop()")"
+          vp_pnpm_bin="$HOME/.vite-plus/package_manager/pnpm/$pnpm_version/pnpm/bin"
+          echo "$vp_pnpm_bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      # setup-gradle only saves its cache from the default branch unless told
+      # otherwise, and this workflow only ever runs on apk-build.
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
+      - name: Install ccache
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ccache
+          mkdir -p "$CCACHE_DIR"
+      # A cache entry never updates, so each run saves its own and restores the newest.
+      - name: Cache compiled C++
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ccache
+          key: zz-apk-ccache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: zz-apk-ccache-
+      - name: Prebuild
+        working-directory: apps/mobile
+        run: pnpm exec expo prebuild --clean --platform android
+      - name: Assemble release APK
+        working-directory: apps/mobile/android
+        run: |
+          ccache --zero-stats
+          ./gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a --build-cache
+          ccache --show-stats
+      - uses: actions/upload-artifact@v7
+        with:
+          name: t3code-preview-patched
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          retention-days: 7
+
+  test:
+    if: github.repository != 'pingdotgg/t3code'
+    name: test ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: web-1, run: "vp run --filter @t3tools/web test --shard 1/3", browser: true }
+          - { name: web-2, run: "vp run --filter @t3tools/web test --shard 2/3", browser: true }
+          - { name: web-3, run: "vp run --filter @t3tools/web test --shard 3/3", browser: true }
+          # One runner for the small suites: each used to pay a checkout and install for seconds of tests.
+          - name: packages
+            run: >-
+              vp run --parallel --concurrency-limit 4
+              --filter @t3tools/mobile --filter @t3tools/mobile-nitro --filter @t3tools/client-runtime
+              --filter @t3tools/contracts --filter @t3tools/shared --filter @t3tools/desktop test
+            libsecret: true
+          # apps/server runs one test file at a time. ci.yml's runner gives each file its
+          # own process and runs four at once, one per vCPU.
+          - { name: server-1, run: "vp run test:cached -- --shard 1/4 --concurrency 4 apps/server", browser: true }
+          - { name: server-2, run: "vp run test:cached -- --shard 2/4 --concurrency 4 apps/server", browser: true }
+          - { name: server-3, run: "vp run test:cached -- --shard 3/4 --concurrency 4 apps/server", browser: true }
+          - { name: server-4, run: "vp run test:cached -- --shard 4/4 --concurrency 4 apps/server", browser: true }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: true
+      - name: Install libsecret for the desktop helper test
+        if: matrix.libsecret
+        run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev
+      # ci.yml's recipe: one cached browser for every shard, and apt only when a library is missing.
+      - name: Resolve Playwright version
+        id: playwright_version
+        if: matrix.browser
+        run: echo "version=$(node -p "require('./apps/web/node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Chromium
+        id: chromium_cache
+        if: matrix.browser
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: zz-playwright-chromium-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright_version.outputs.version }}
+      - name: Install headless Chromium
+        if: matrix.browser && steps.chromium_cache.outputs.cache-hit != 'true'
+        run: node apps/web/node_modules/playwright/cli.js install --only-shell chromium
+      - name: Install missing Chromium system dependencies
+        if: matrix.browser
+        run: |
+          browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
+          test -n "$browser"
+          if ldd "$browser" | grep '=> not found'; then
+            node apps/web/node_modules/playwright/cli.js install-deps chromium
+          fi
+      - name: Test
+        run: ${{ matrix.run }}

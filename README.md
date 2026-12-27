@@ -2,7 +2,7 @@
 
 **Unofficial source fork based on T3 Code.** This project is independent of T3 Tools, Inc. and receives no endorsement or maintenance from them.
 
-Find your own requests in **Intent Atlas**, surface decisions in **Needs You**, or add **Android project icons** to your filter menu. Already have a custom fork? [Pick individual features and keep your changes](docs/OVERHAUL-FEATURES.md#keep-your-own-fork).
+Find your own requests in **Intent Atlas**, surface decisions in **Needs You**, preview/convert voice notes locally with **Parakeet** (`Show text`, `Hover to transcribe`, `Convert to text` — replacing local Whisper), or add **Android project icons** to your filter menu. Already have a custom fork? [Pick individual features and keep your changes](docs/OVERHAUL-FEATURES.md#keep-your-own-fork).
 
 [Setup and feature guide](docs/OVERHAUL-FEATURES.md) · [MIT license](LICENSE) · [Trademark policy](TRADEMARK.md)
 
