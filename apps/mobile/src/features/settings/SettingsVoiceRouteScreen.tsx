@@ -402,6 +402,8 @@ export function SettingsVoiceAdvancedRouteScreen() {
   const ready = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
   const entries = deviceMicrophoneOrder(
     AsyncResult.isSuccess(preferencesResult) ? preferencesResult.value.microphones : undefined,
+    AsyncResult.isSuccess(preferencesResult) &&
+      preferencesResult.value.microphonesCustomized === true,
   );
   const [drag, setDrag] = useState<{ readonly key: string; readonly translation: number } | null>(
     null,
@@ -414,22 +416,26 @@ export function SettingsVoiceAdvancedRouteScreen() {
   const move = (key: string, steps: number) => {
     void savePreferences({
       transform: (current) => {
-        const next = [...deviceMicrophoneOrder(current.microphones)];
+        const next = [
+          ...deviceMicrophoneOrder(current.microphones, current.microphonesCustomized === true),
+        ];
         const from = next.findIndex((entry) => microphoneEntryKey(entry) === key);
         const to = Math.min(next.length - 1, Math.max(0, from + steps));
         if (from === -1 || from === to) return {};
         const [moved] = next.splice(from, 1);
         next.splice(to, 0, moved!);
-        return { microphones: next };
+        return { microphones: next, microphonesCustomized: true };
       },
     });
   };
   const forget = (key: string) => {
     void savePreferences({
       transform: (current) => ({
-        microphones: deviceMicrophoneOrder(current.microphones).filter(
-          (entry) => microphoneEntryKey(entry) !== key,
-        ),
+        microphones: deviceMicrophoneOrder(
+          current.microphones,
+          current.microphonesCustomized === true,
+        ).filter((entry) => microphoneEntryKey(entry) !== key),
+        microphonesCustomized: true,
       }),
     });
   };

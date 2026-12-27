@@ -66,8 +66,8 @@ function keepScreenAwake(tag: string): () => void {
   return () => void activation.then(() => deactivateKeepAwake(tag)).catch(() => {});
 }
 
-export const deviceMicrophoneOrder = (saved?: ReadonlyArray<MicrophoneEntry>) =>
-  microphoneOrder(saved, Platform.OS === "android" ? "android" : "ios");
+export const deviceMicrophoneOrder = (saved?: ReadonlyArray<MicrophoneEntry>, customized = false) =>
+  microphoneOrder(saved, Platform.OS === "android" ? "android" : "ios", customized);
 
 /**
  * "checking" until the first availability probe settles; re-probed on foreground. The Android
@@ -160,7 +160,10 @@ export const voiceInputAtom = Atom.make((get) => {
       if (order !== known) {
         void runAtomCommand(registry, saveMobilePreferences, {
           transform: (current) => ({
-            microphones: rememberMicrophones(deviceMicrophoneOrder(current.microphones), inputs),
+            microphones: rememberMicrophones(
+              deviceMicrophoneOrder(current.microphones, current.microphonesCustomized === true),
+              inputs,
+            ),
           }),
         });
       }
@@ -192,7 +195,10 @@ export const voiceInputAtom = Atom.make((get) => {
               ),
             );
         recordingMicrophoneOrder = preferences
-          ? deviceMicrophoneOrder(preferences.microphones)
+          ? deviceMicrophoneOrder(
+              preferences.microphones,
+              preferences.microphonesCustomized === true,
+            )
           : null;
         const builtInMicFirst =
           Platform.OS === "ios" && recordingMicrophoneOrder?.[0]?.kind === "builtIn";

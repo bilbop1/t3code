@@ -1,5 +1,11 @@
 const MICROPHONE_KINDS = ["wired", "bluetooth", "builtIn", "carPlay"] as const;
 
+const DEFAULT_MICROPHONE_KINDS = {
+  ios: ["wired", "bluetooth", "builtIn", "carPlay"],
+  // Prefer built-in phone mic over paired/muted Bluetooth SCO headsets (e.g. gaming headsets) by default on Android.
+  android: ["wired", "builtIn", "bluetooth"],
+} as const satisfies Record<"ios" | "android", ReadonlyArray<MicrophoneKind>>;
+
 export type MicrophoneKind = (typeof MICROPHONE_KINDS)[number];
 
 export interface MicrophoneDevice {
@@ -30,8 +36,6 @@ const KIND_BY_PORT_TYPE: Readonly<Record<string, MicrophoneKind>> = {
 
 const DEVICE_KINDS: ReadonlySet<MicrophoneKind> = new Set(["wired", "bluetooth"]);
 
-const rank = (kind: MicrophoneKind) => MICROPHONE_KINDS.indexOf(kind);
-
 export function isMicrophoneKind(value: unknown): value is MicrophoneKind {
   return (MICROPHONE_KINDS as ReadonlyArray<unknown>).includes(value);
 }
@@ -47,8 +51,10 @@ export function microphoneEntryKey(entry: MicrophoneEntry): string {
 export function microphoneOrder(
   saved: ReadonlyArray<MicrophoneEntry> = [],
   platform: "ios" | "android" = "ios",
+  customized = true,
 ): ReadonlyArray<MicrophoneEntry> {
-  const kinds = MICROPHONE_KINDS.filter((kind) => platform === "ios" || kind !== "carPlay");
+  const kinds: ReadonlyArray<MicrophoneKind> = DEFAULT_MICROPHONE_KINDS[platform];
+  const rank = (kind: MicrophoneKind) => kinds.indexOf(kind);
   const order: MicrophoneEntry[] = [];
   const keys = new Set<string>();
   for (const entry of saved) {
@@ -69,6 +75,16 @@ export function microphoneOrder(
     order.splice(lastDevice !== -1 ? lastDevice + 1 : below !== -1 ? below : order.length, 0, {
       kind,
     });
+  }
+  if (platform === "android" && !customized) {
+    const builtInIndex = order.findIndex(
+      (entry) => !isMicrophoneDevice(entry) && entry.kind === "builtIn",
+    );
+    const firstBluetoothIndex = order.findIndex((entry) => entry.kind === "bluetooth");
+    if (builtInIndex !== -1 && firstBluetoothIndex !== -1 && builtInIndex > firstBluetoothIndex) {
+      const [builtIn] = order.splice(builtInIndex, 1);
+      order.splice(firstBluetoothIndex, 0, builtIn!);
+    }
   }
   return order;
 }

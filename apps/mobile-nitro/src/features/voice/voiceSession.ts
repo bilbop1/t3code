@@ -44,8 +44,9 @@ const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
 export function deviceMicrophoneOrder(
   saved?: ReadonlyArray<MicrophoneEntry>,
+  customized = false,
 ): ReadonlyArray<MicrophoneEntry> {
-  return microphoneOrder(saved, Platform.OS === "android" ? "android" : "ios");
+  return microphoneOrder(saved, Platform.OS === "android" ? "android" : "ios", customized);
 }
 
 /** Decibels to 0–1 above a -60 dB floor, the curve apps/mobile meters with. */
@@ -323,7 +324,8 @@ class GlobalVoiceSession {
       },
       configureRecording: async () => {
         const voice = getNativeVoice();
-        const knownOrder = deviceMicrophoneOrder(readPreferences().microphones);
+        const prefs = readPreferences();
+        const knownOrder = deviceMicrophoneOrder(prefs.microphones, prefs.microphonesCustomized);
         const builtInFirst = Platform.OS === "ios" && knownOrder[0]?.kind === "builtIn";
         await voice.configureRecordingSession(!builtInFirst);
         const inputs = voice.availableInputs();

@@ -29,9 +29,35 @@ describe("preferredMicrophoneInput", () => {
     expect(preferredMicrophoneInput([airPods, usb], order)).toBe(usb);
     expect(preferredMicrophoneInput([airPods, carPlay], order)).toBe(airPods);
     expect(preferredMicrophoneInput([airPods, iPhone], order)).toBe(iPhone);
-    const headset = { uid: "android:7:headset", name: "Headset", type: "BluetoothSCO" };
-    expect(preferredMicrophoneInput([headset, iPhone], microphoneOrder([], "android"))).toBe(
-      headset,
+    const headset = { uid: "android:7:headset", name: "Astro A50", type: "BluetoothSCO" };
+    const phoneMic = { uid: "android:15:phone", name: "Phone Mic", type: "MicrophoneBuiltIn" };
+    expect(preferredMicrophoneInput([headset, phoneMic], microphoneOrder([], "android"))).toBe(
+      phoneMic,
     );
+    expect(preferredMicrophoneInput([headset, usb, phoneMic], microphoneOrder([], "android"))).toBe(
+      usb,
+    );
+  });
+
+  it("moves built-in ahead of auto-remembered Android Bluetooth headsets until user customizes", () => {
+    const headset = { uid: "android:7:a50", name: "Astro A50", type: "BluetoothSCO" };
+    const phoneMic = { uid: "android:15:phone", name: "Phone Mic", type: "MicrophoneBuiltIn" };
+    const legacyAutoSaved: MicrophoneEntry[] = [
+      { kind: "wired" },
+      { kind: "bluetooth", uid: headset.uid, name: headset.name },
+      { kind: "bluetooth" },
+      { kind: "builtIn" },
+    ];
+    const upgraded = microphoneOrder(legacyAutoSaved, "android", false);
+    expect(upgraded).toEqual([
+      { kind: "wired" },
+      { kind: "builtIn" },
+      { kind: "bluetooth", uid: headset.uid, name: headset.name },
+      { kind: "bluetooth" },
+    ]);
+    expect(preferredMicrophoneInput([headset, phoneMic], upgraded)).toBe(phoneMic);
+
+    const userChosen = microphoneOrder(legacyAutoSaved, "android", true);
+    expect(preferredMicrophoneInput([headset, phoneMic], userChosen)).toBe(headset);
   });
 });

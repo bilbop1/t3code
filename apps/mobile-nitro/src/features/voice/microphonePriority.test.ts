@@ -16,9 +16,26 @@ describe("microphonePriority", () => {
     ]);
     expect(microphoneOrder([], "android")).toEqual([
       { kind: "wired" },
-      { kind: "bluetooth" },
       { kind: "builtIn" },
+      { kind: "bluetooth" },
     ]);
+  });
+
+  it("prefers built-in over paired Android Bluetooth headsets unless customized", () => {
+    const headset = { uid: "android:7:a50", name: "Astro A50", type: "BluetoothSCO" };
+    const phone = { uid: "android:15:phone", name: "Phone Mic", type: "MicrophoneBuiltIn" };
+    const legacy = [
+      { kind: "wired" as const },
+      { kind: "bluetooth" as const, uid: headset.uid, name: headset.name },
+      { kind: "bluetooth" as const },
+      { kind: "builtIn" as const },
+    ];
+    expect(
+      preferredMicrophoneInput([headset, phone], microphoneOrder(legacy, "android", false)),
+    ).toBe(phone);
+    expect(
+      preferredMicrophoneInput([headset, phone], microphoneOrder(legacy, "android", true)),
+    ).toBe(headset);
   });
 
   it("remembers wired and Bluetooth microphones above their generic fallback row", () => {

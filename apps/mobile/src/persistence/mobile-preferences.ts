@@ -186,6 +186,8 @@ export interface Preferences {
   /** The client `language` setting: a locale code or "system". Unset means English. */
   readonly language?: string;
   readonly microphones?: ReadonlyArray<MicrophoneEntry>;
+  /** True once the user explicitly reorders or forgets a microphone in Voice settings. */
+  readonly microphonesCustomized?: boolean;
   readonly dictationEnabled?: boolean;
   /** Unset means on: attach a recording instead of transcribing it when the model supports audio unless turned off. */
   readonly rawAudioEnabled?: boolean;
@@ -323,6 +325,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     resizeImageAttachments?: boolean;
     language?: string;
     microphones?: ReadonlyArray<MicrophoneEntry>;
+    microphonesCustomized?: boolean;
     dictationEnabled?: boolean;
     rawAudioEnabled?: boolean;
     projectGroupingEnabled?: boolean;
@@ -510,6 +513,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.rawAudioEnabled === "boolean") {
     preferences.rawAudioEnabled = parsed.rawAudioEnabled;
+  }
+  if (typeof parsed.microphonesCustomized === "boolean") {
+    preferences.microphonesCustomized = parsed.microphonesCustomized;
   }
   if (Array.isArray(parsed.microphones)) {
     preferences.microphones = parsed.microphones.flatMap((entry): MicrophoneEntry[] => {

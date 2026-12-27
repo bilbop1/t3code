@@ -893,23 +893,25 @@ export function VoiceAdvancedScreen() {
   const preferences = useAtomValue(preferencesAtom);
   const [permission] = useState(readMicPermission);
   const [detectingMics, setDetectingMics] = useState(false);
-  const entries = deviceMicrophoneOrder(preferences.microphones);
+  const entries = deviceMicrophoneOrder(preferences.microphones, preferences.microphonesCustomized);
 
   const moveMicrophone = (key: string, steps: number) => {
-    const current = [...deviceMicrophoneOrder(readPreferences().microphones)];
+    const prefs = readPreferences();
+    const current = [...deviceMicrophoneOrder(prefs.microphones, prefs.microphonesCustomized)];
     const from = current.findIndex((entry) => microphoneEntryKey(entry) === key);
     const to = Math.min(current.length - 1, Math.max(0, from + steps));
     if (from === -1 || from === to) return;
     const [moved] = current.splice(from, 1);
     current.splice(to, 0, moved!);
-    void savePreferences({ microphones: current });
+    void savePreferences({ microphones: current, microphonesCustomized: true });
   };
 
   const forgetMicrophone = (key: string) => {
-    const next = deviceMicrophoneOrder(readPreferences().microphones).filter(
+    const prefs = readPreferences();
+    const next = deviceMicrophoneOrder(prefs.microphones, prefs.microphonesCustomized).filter(
       (entry) => microphoneEntryKey(entry) !== key,
     );
-    void savePreferences({ microphones: next });
+    void savePreferences({ microphones: next, microphonesCustomized: true });
   };
 
   const detectMicrophones = async () => {
@@ -920,7 +922,8 @@ export function VoiceAdvancedScreen() {
       await voice.configureRecordingSession(true);
       const inputs = voice.availableInputs();
       await voice.releaseRecording();
-      const current = deviceMicrophoneOrder(readPreferences().microphones);
+      const prefs = readPreferences();
+      const current = deviceMicrophoneOrder(prefs.microphones, prefs.microphonesCustomized);
       const updated = rememberMicrophones(current, inputs);
       if (updated !== current) {
         await savePreferences({ microphones: updated });
