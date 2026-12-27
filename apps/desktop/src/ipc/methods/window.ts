@@ -3,6 +3,8 @@ import {
   ContextMenuItemSchema,
   ContextMenuSource,
   DesktopAppBrandingSchema,
+  DesktopDictationHoldStartSchema,
+  DesktopDictationHoldStopSchema,
   DesktopEnvironmentBootstrapSchema,
   DesktopMediaReadSchema,
   DesktopThemeSchema,
@@ -670,6 +672,24 @@ export const revealThreadPopout = DesktopIpc.makeIpcMethod({
   result: Schema.Void,
   handler: Effect.fn("desktop.ipc.window.revealThreadPopout")(function* (name) {
     yield* (yield* DesktopWindow.DesktopWindow).revealThreadPopout(name);
+  }),
+});
+
+export const startDictationHold = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.DICTATION_HOLD_START_CHANNEL,
+  payload: DesktopDictationHoldStartSchema,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.window.startDictationHold")(function* (hold) {
+    yield* (yield* DesktopWindow.DesktopWindow).startDictationHold(hold);
+  }),
+});
+
+export const stopDictationHold = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.DICTATION_HOLD_STOP_CHANNEL,
+  payload: DesktopDictationHoldStopSchema,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.window.stopDictationHold")(function* ({ generation }) {
+    yield* (yield* DesktopWindow.DesktopWindow).stopDictationHold(generation);
   }),
 });
 

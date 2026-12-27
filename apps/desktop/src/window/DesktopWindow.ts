@@ -13,7 +13,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 
-import type { DesktopSnapShotEvent } from "@t3tools/contracts/ipc";
+import type { DesktopDictationHoldStart, DesktopSnapShotEvent } from "@t3tools/contracts/ipc";
 import type { DatabaseMigrationProgress } from "@t3tools/contracts/server";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 
@@ -31,6 +31,7 @@ import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import {
+  DICTATION_HOLD_RELEASE_CHANNEL,
   MENU_ACTION_CHANNEL,
   QUIT_SHORTCUT_CHANNEL,
   SNAP_SHOT_EVENT_CHANNEL,
@@ -55,6 +56,11 @@ import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts"
 import * as WslImagePaste from "./WslImagePaste.ts";
 import { makeAltMenuTap } from "./AltMenuTap.ts";
 import { linuxTrayHostAvailable } from "./LinuxTrayHost.ts";
+import {
+  createOsDictationHoldWatcher,
+  makeDictationKeyHoldController,
+  type DictationKeyHoldController,
+} from "./DictationKeyHold.ts";
 import { watchMacKeyHold } from "./MacKeyHold.ts";
 import { makeQuitShortcutHandler } from "./QuitHold.ts";
 import { copyContextMenuImage } from "./ContextMenuImage.ts";
@@ -169,6 +175,8 @@ export class DesktopWindow extends Context.Service<
     readonly revealThreadPopout: (name: string) => Effect.Effect<void>;
     /** The open thread pop-out window that was admitted under `name`. */
     readonly threadPopout: (name: string) => Effect.Effect<Option.Option<Electron.BrowserWindow>>;
+    readonly startDictationHold: (hold: DesktopDictationHoldStart) => Effect.Effect<void>;
+    readonly stopDictationHold: (generation: number) => Effect.Effect<void>;
     readonly runMainContentsCommand: (command: MainWindowContentsCommand) => Effect.Effect<void>;
     readonly syncAppearance: Effect.Effect<void>;
   }
@@ -533,6 +541,7 @@ export const make = Effect.gen(function* () {
   // process and state. One IPC call from the app's top frame buys one window with that name.
   const allowedThreadPopoutNames = new Set<string>();
   const threadPopouts = new Map<string, Electron.BrowserWindow>();
+  let activeDictationKeyHold: DictationKeyHoldController | null = null;
   // The theme as of the last sync, for the title bar of a pop-out opened after it.
   let shouldUseDarkColors = false;
 
@@ -948,6 +957,25 @@ export const make = Effect.gen(function* () {
       }
     });
 
+    const isAnyAppWindowFocused = (): boolean => {
+      if (!window.isDestroyed() && window.isFocused()) return true;
+      for (const popout of threadPopouts.values()) {
+        if (!popout.isDestroyed() && popout.isFocused()) return true;
+      }
+      return false;
+    };
+    const dictationKeyHold = makeDictationKeyHoldController({
+      isAnyAppWindowFocused,
+      watchUnfocusedHold: createOsDictationHoldWatcher(environment.platform),
+      notify: (event) => {
+        if (!window.isDestroyed()) {
+          window.webContents.send(DICTATION_HOLD_RELEASE_CHANNEL, event);
+        }
+      },
+    });
+    activeDictationKeyHold?.dispose();
+    activeDictationKeyHold = dictationKeyHold;
+
     const quitShortcutHandler = makeQuitShortcutHandler({
       platform: environment.platform,
       getMode: () =>
@@ -1014,7 +1042,12 @@ export const make = Effect.gen(function* () {
       }
       popout.webContents.setWindowOpenHandler(openWebLink);
       // A focused pop-out must not let the quit shortcut skip its confirmation.
-      popout.webContents.on("before-input-event", quitShortcutHandler);
+      popout.webContents.on("before-input-event", (event, input) => {
+        dictationKeyHold.onBeforeInput(input);
+        quitShortcutHandler(event, input);
+      });
+      popout.on("blur", () => dictationKeyHold.onAppWindowBlur());
+      popout.on("focus", () => dictationKeyHold.onAppWindowFocus());
       if (isWsl) WslImagePaste.trackWslImagePaste(popout.webContents);
       // The document must stay the empty one the app draws into.
       popout.webContents.on("will-navigate", (event, url) => {
@@ -1025,6 +1058,7 @@ export const make = Effect.gen(function* () {
       });
       popout.once("closed", () => {
         threadPopouts.delete(frameName);
+        dictationKeyHold.onAppWindowBlur();
         if (threadPopouts.size === 0 && !window.isDestroyed()) {
           holdBackgroundThrottlingOff(window.webContents, "thread-popouts", false);
         }
@@ -1035,7 +1069,10 @@ export const make = Effect.gen(function* () {
       for (const popout of threadPopouts.values()) popout.destroy();
     };
     // A committed load replaces the page. A link that `will-navigate` cancels does not.
-    window.webContents.on("did-navigate", closeThreadPopouts);
+    window.webContents.on("did-navigate", () => {
+      dictationKeyHold.dispose();
+      closeThreadPopouts();
+    });
     const altMenuTap =
       environment.platform === "darwin"
         ? undefined
@@ -1050,9 +1087,11 @@ export const make = Effect.gen(function* () {
                   : WORKSPACE_TOPBAR_HEIGHT,
             });
           });
-    if (altMenuTap) {
-      window.on("blur", altMenuTap.reset);
-    }
+    window.on("blur", () => {
+      altMenuTap?.reset();
+      dictationKeyHold.onAppWindowBlur();
+    });
+    window.on("focus", () => dictationKeyHold.onAppWindowFocus());
     // A focused Browser page receives the keys instead of the app page.
     window.webContents.on("did-attach-webview", (_event, contents) => {
       contents.on("before-input-event", (inputEvent, input) => {
@@ -1060,6 +1099,7 @@ export const make = Effect.gen(function* () {
         if (window.isDestroyed() || !contents.isFocused() || contents.focusedFrame === null) {
           return;
         }
+        dictationKeyHold.onBeforeInput(input);
         quitShortcutHandler(inputEvent, input);
         if (window.isDestroyed()) return;
         altMenuTap?.onKey(input);
@@ -1071,6 +1111,7 @@ export const make = Effect.gen(function* () {
       }
     });
     window.webContents.on("before-input-event", (event, input) => {
+      dictationKeyHold.onBeforeInput(input);
       quitShortcutHandler(event, input);
       if (window.isDestroyed()) return;
       altMenuTap?.onKey(input);
@@ -1374,6 +1415,10 @@ export const make = Effect.gen(function* () {
     }
 
     window.on("closed", () => {
+      dictationKeyHold.dispose();
+      if (activeDictationKeyHold === dictationKeyHold) {
+        activeDictationKeyHold = null;
+      }
       closeThreadPopouts();
       if (!backendHasStarted) mainClosedDuringStartup = true;
       clearDevelopmentLoadRetry();
@@ -1615,6 +1660,16 @@ export const make = Effect.gen(function* () {
     threadPopout: Effect.fn("desktop.window.threadPopout")(function* (name) {
       const popout = yield* Effect.sync(() => threadPopouts.get(name));
       return Option.filter(Option.fromNullishOr(popout), (open) => !open.isDestroyed());
+    }),
+    startDictationHold: Effect.fn("desktop.window.startDictationHold")(function* (hold) {
+      yield* Effect.sync(() => {
+        activeDictationKeyHold?.start(hold);
+      });
+    }),
+    stopDictationHold: Effect.fn("desktop.window.stopDictationHold")(function* (generation) {
+      yield* Effect.sync(() => {
+        activeDictationKeyHold?.stop(generation);
+      });
     }),
     runMainContentsCommand: Effect.fn("desktop.window.runMainContentsCommand")(function* (command) {
       yield* Effect.annotateCurrentSpan({ command });

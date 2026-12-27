@@ -52,7 +52,11 @@ import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
-import { QUIT_SHORTCUT_CHANNEL, SNAP_SHOT_EVENT_CHANNEL } from "../ipc/channels.ts";
+import {
+  DICTATION_HOLD_RELEASE_CHANNEL,
+  QUIT_SHORTCUT_CHANNEL,
+  SNAP_SHOT_EVENT_CHANNEL,
+} from "../ipc/channels.ts";
 import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 import { QUIT_HOLD_DURATION_MS } from "./QuitHold.ts";
@@ -129,6 +133,7 @@ function makeFakeBrowserWindow() {
     getNormalBounds: vi.fn(() => ({ x: 0, y: 0, width: 1100, height: 780 })),
     hide: vi.fn(),
     isDestroyed: vi.fn(() => false),
+    isFocused: vi.fn(() => true),
     isFullScreen: vi.fn(() => false),
     isMaximized: vi.fn(() => false),
     isMinimized: vi.fn(() => false),
@@ -166,6 +171,7 @@ function makeFakeBrowserWindow() {
     close: window.close,
     hide: window.hide,
     isDestroyed: window.isDestroyed,
+    isFocused: window.isFocused,
     isFullScreen: window.isFullScreen,
     isMaximized: window.isMaximized,
     isMinimized: window.isMinimized,
@@ -1272,6 +1278,87 @@ describe("DesktopWindow", () => {
         ]);
       }).pipe(Effect.provide(layer));
     }),
+  );
+
+  it.effect(
+    "releases a held dictation shortcut on keyUp from a focused Browser webview or pop-out, ignoring unfocused agent guests",
+    () =>
+      Effect.gen(function* () {
+        const fakeWindow = makeFakeBrowserWindow();
+        const popout = makeFakeBrowserWindow();
+        const layer = layerTest({
+          window: fakeWindow.window,
+          createCount: yield* Ref.make(0),
+          mainWindow: yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none()),
+        });
+
+        yield* Effect.gen(function* () {
+          const desktopWindow = yield* DesktopWindow.DesktopWindow;
+          yield* desktopWindow.handleBackendReady(new URL("http://127.0.0.1:3773"));
+
+          const didAttachWebview = fakeWindow.webContentsListeners.get("did-attach-webview");
+          const didCreateWindow = fakeWindow.webContentsListeners.get("did-create-window");
+          if (!didAttachWebview || !didCreateWindow) {
+            return yield* Effect.die("webview or pop-out listener was not registered");
+          }
+
+          const guestListeners = new Map<string, (...args: readonly unknown[]) => void>();
+          let guestFocused = false;
+          didAttachWebview(
+            {},
+            {
+              focusedFrame: {},
+              isFocused: () => guestFocused,
+              on: (eventName: string, listener: (...args: readonly unknown[]) => void) => {
+                guestListeners.set(eventName, listener);
+              },
+            },
+          );
+          const guestBeforeInput = guestListeners.get("before-input-event");
+          if (!guestBeforeInput) {
+            return yield* Effect.die("guest before-input-event listener was not registered");
+          }
+
+          yield* desktopWindow.startDictationHold({
+            generation: 1,
+            code: "KeyD",
+            key: "D",
+            modifiers: ["Control", "Shift"],
+          });
+
+          // An unfocused background preview page must not end the hold.
+          guestBeforeInput({ preventDefault: vi.fn() }, { type: "keyUp", key: "d", code: "KeyD" });
+          assert.deepEqual(fakeWindow.send.mock.calls, []);
+
+          // Once the user focuses the side browser pane, releasing the key ends the hold.
+          guestFocused = true;
+          guestBeforeInput({ preventDefault: vi.fn() }, { type: "keyUp", key: "d", code: "KeyD" });
+          assert.deepEqual(fakeWindow.send.mock.calls, [
+            [DICTATION_HOLD_RELEASE_CHANNEL, { generation: 1, reason: "keyup" }],
+          ]);
+
+          // Moving focus to a thread pop-out and releasing a chord modifier ends the hold cleanly.
+          fakeWindow.send.mockClear();
+          didCreateWindow(popout.window, { frameName: "t3-thread-popout:1" });
+          const popoutBeforeInput = popout.webContentsListeners.get("before-input-event");
+          if (!popoutBeforeInput) {
+            return yield* Effect.die("popout before-input-event listener was not registered");
+          }
+          yield* desktopWindow.startDictationHold({
+            generation: 2,
+            code: "KeyD",
+            key: "D",
+            modifiers: ["Meta", "Shift"],
+          });
+          popoutBeforeInput(
+            { preventDefault: vi.fn() },
+            { type: "keyUp", key: "Meta", code: "MetaLeft" },
+          );
+          assert.deepEqual(fakeWindow.send.mock.calls, [
+            [DICTATION_HOLD_RELEASE_CHANNEL, { generation: 2, reason: "keyup" }],
+          ]);
+        }).pipe(Effect.provide(layer));
+      }),
   );
 
   it.effect(

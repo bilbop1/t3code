@@ -353,6 +353,30 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       ipcRenderer.removeListener(IpcChannels.QUIT_SHORTCUT_CHANNEL, wrappedListener);
     };
   },
+  dictationHold: {
+    start: (hold) => ipcRenderer.invoke(IpcChannels.DICTATION_HOLD_START_CHANNEL, hold),
+    stop: (generation) =>
+      ipcRenderer.invoke(IpcChannels.DICTATION_HOLD_STOP_CHANNEL, { generation }),
+    onRelease: (listener) => {
+      const wrappedListener = (_event: Electron.IpcRendererEvent, release: unknown) => {
+        if (
+          typeof release === "object" &&
+          release !== null &&
+          "generation" in release &&
+          typeof release.generation === "number" &&
+          "reason" in release &&
+          (release.reason === "keyup" || release.reason === "blur")
+        ) {
+          listener({ generation: release.generation, reason: release.reason });
+        }
+      };
+
+      ipcRenderer.on(IpcChannels.DICTATION_HOLD_RELEASE_CHANNEL, wrappedListener);
+      return () => {
+        ipcRenderer.removeListener(IpcChannels.DICTATION_HOLD_RELEASE_CHANNEL, wrappedListener);
+      };
+    },
+  },
   getWindowFullscreenState: () =>
     ipcRenderer.sendSync(IpcChannels.GET_WINDOW_FULLSCREEN_STATE_CHANNEL) === true,
   getWindowZoomFactor: () => webFrame.getZoomFactor(),

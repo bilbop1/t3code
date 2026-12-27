@@ -41,6 +41,31 @@ export type QuitShortcutHintEvent =
   | { readonly state: "down"; readonly mode: Exclude<QuitConfirmationMode, "direct"> }
   | { readonly state: "up" };
 
+export const DesktopDictationHoldModifierSchema = Schema.Literals([
+  "Alt",
+  "Control",
+  "Meta",
+  "Shift",
+]);
+export type DesktopDictationHoldModifier = typeof DesktopDictationHoldModifierSchema.Type;
+
+export const DesktopDictationHoldStartSchema = Schema.Struct({
+  generation: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  code: Schema.String.check(Schema.isMaxLength(64)),
+  key: Schema.String.check(Schema.isMaxLength(32)),
+  modifiers: Schema.Array(DesktopDictationHoldModifierSchema).check(Schema.isMaxLength(4)),
+});
+export type DesktopDictationHoldStart = typeof DesktopDictationHoldStartSchema.Type;
+
+export const DesktopDictationHoldStopSchema = Schema.Struct({
+  generation: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+});
+
+export interface DesktopDictationHoldRelease {
+  readonly generation: number;
+  readonly reason: "keyup" | "blur";
+}
+
 export interface ContextMenuItemSchemaType {
   readonly id: string;
   readonly label: string;
@@ -1286,6 +1311,12 @@ export interface DesktopBridge {
   onMenuAction: (listener: (action: string) => void) => () => void;
   onSnapShotEvent: (listener: (event: DesktopSnapShotEvent) => void) => () => void;
   onQuitShortcut: (listener: (event: QuitShortcutHintEvent) => void) => () => void;
+  /** Tracks held dictation chords across webviews, iframes, pop-outs, and OS blur; absent in older builds. */
+  dictationHold?: {
+    start: (hold: DesktopDictationHoldStart) => Promise<void>;
+    stop: (generation: number) => Promise<void>;
+    onRelease: (listener: (event: DesktopDictationHoldRelease) => void) => () => void;
+  };
   getWindowFullscreenState: () => boolean;
   /** Hears the main window, or only the thread pop-out `threadPopoutName`. */
   onWindowFullscreenStateChange: (

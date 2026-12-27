@@ -6,7 +6,7 @@ import { act, render } from "../../test/render";
 import { ComposerStashMenu } from "../components/chat/ComposerStashMenu";
 import { OwnerWindowContext } from "../lib/ownerWindow";
 import { useDictationSubmissionShortcut } from "./useDictationSubmissionShortcut";
-import { useDictationShortcut } from "./useDictationShortcut";
+import { type DictationKeyHandlers, useDictationShortcut } from "./useDictationShortcut";
 
 const settings = vi.hoisted(() => ({ mode: "hold" as "hold" | "auto" | "toggle" }));
 vi.mock("../hooks/useSettings", () => ({ useClientSettings: () => settings.mode }));
@@ -291,4 +291,85 @@ it("routes pop-out Escape to dictation and leaves Enter to the focused editor", 
   const cancel = new Key("keydown", { key: "Escape", bubbles: true, cancelable: true });
   expect(field.dispatchEvent(cancel)).toBe(false);
   expect(speech.cancel).toHaveBeenCalledOnce();
+});
+
+it("keeps hold-to-talk recording alive across desktop webview/pane DOM blur until real key release", async () => {
+  const listeners = new Set<(event: { generation: number; reason: "keyup" | "blur" }) => void>();
+  const start = vi.fn(async () => {});
+  const stop = vi.fn(async () => {});
+  const previousBridge = window.desktopBridge;
+  window.desktopBridge = {
+    ...(previousBridge ?? ({} as NonNullable<typeof window.desktopBridge>)),
+    dictationHold: {
+      start,
+      stop,
+      onRelease: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    },
+  };
+  using _restoreBridge = {
+    [Symbol.dispose]: () => {
+      if (previousBridge === undefined) delete window.desktopBridge;
+      else window.desktopBridge = previousBridge;
+    },
+  };
+
+  const relayed: { current: DictationKeyHandlers | null } = { current: null };
+  const speech = actions(true, "hold");
+  await using _screen = await render(
+    <Probe
+      speech={speech}
+      subscribeKeys={(handlers) => {
+        relayed.current = handlers;
+        return () => {
+          relayed.current = null;
+        };
+      }}
+    />,
+  );
+
+  press();
+  expect(speech.start).toHaveBeenCalledOnce();
+  expect(start).toHaveBeenCalledOnce();
+  const [{ generation }] = start.mock.calls[0] as unknown as [{ generation: number }];
+
+  // Clicking into the side browser (<webview>) fires renderer window blur and guest blur.
+  window.dispatchEvent(new Event("blur"));
+  relayed.current?.blur();
+  await speech.start.mock.results[0]?.value;
+  expect(speech.stop).not.toHaveBeenCalled();
+
+  // Releasing the key inside the side browser arrives from Electron main and finishes the hold.
+  for (const listener of listeners) listener({ generation, reason: "keyup" });
+  await speech.start.mock.results[0]?.value;
+  expect(speech.stop).toHaveBeenCalledOnce();
+  expect(stop).toHaveBeenCalledWith(generation);
+});
+
+it("keeps web hold-to-talk alive when focus enters a same-origin iframe and ends on iframe keyup", async () => {
+  const speech = actions(true, "hold");
+  await using screen = await render(
+    <>
+      <Probe speech={speech} />
+      <iframe title="Preview frame" sandbox="allow-same-origin" />
+    </>,
+  );
+  const frame = screen.container.querySelector("iframe");
+  if (!(frame instanceof HTMLIFrameElement) || !frame.contentWindow) {
+    throw new Error("expected a same-origin iframe");
+  }
+
+  press();
+  expect(speech.start).toHaveBeenCalledOnce();
+  frame.focus();
+  window.dispatchEvent(new Event("blur"));
+  await speech.start.mock.results[0]?.value;
+  expect(speech.stop).not.toHaveBeenCalled();
+
+  const FrameKey = (frame.contentWindow as typeof window).KeyboardEvent;
+  frame.contentWindow.dispatchEvent(new FrameKey("keyup", { code: "KeyD" }));
+  await speech.start.mock.results[0]?.value;
+  expect(speech.stop).toHaveBeenCalledOnce();
 });
