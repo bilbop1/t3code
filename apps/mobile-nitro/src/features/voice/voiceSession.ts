@@ -161,7 +161,7 @@ function capturesAudio(phase: VoiceInputPhase): boolean {
 
 const rawAudioEnabledAtom = Atom.make((get) => {
   const preferences = get(preferencesAtom);
-  return preferences.dictationEnabled && preferences.rawAudioEnabled === true;
+  return preferences.dictationEnabled && preferences.rawAudioEnabled;
 });
 
 function canStartVoice(rawAudio: boolean): boolean {

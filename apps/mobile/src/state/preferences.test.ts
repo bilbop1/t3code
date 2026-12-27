@@ -121,6 +121,21 @@ describe("mobile preferences state", () => {
       yield* Effect.promise(() => savePreferences({ streamingHapticsEnabled: false }));
       expect(persisted.streamingHapticsEnabled).toBe(false);
 
+      expect(persisted.rawAudioEnabled).toBeUndefined();
+      expect(MobilePreferences.isRawAudioChoiceEnabled(persisted)).toBe(true);
+      yield* Effect.promise(() => savePreferences({ rawAudioEnabled: false }));
+      expect(persisted.rawAudioEnabled).toBe(false);
+      expect(MobilePreferences.isRawAudioChoiceEnabled(persisted)).toBe(false);
+      yield* Effect.promise(() => savePreferences({ rawAudioEnabled: true }));
+      expect(persisted.rawAudioEnabled).toBe(true);
+      expect(MobilePreferences.isRawAudioChoiceEnabled(persisted)).toBe(true);
+      expect(
+        MobilePreferences.isRawAudioChoiceEnabled({
+          dictationEnabled: false,
+          rawAudioEnabled: true,
+        }),
+      ).toBe(false);
+
       unmountPreferences();
       registry.dispose();
     }),
